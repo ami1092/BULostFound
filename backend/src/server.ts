@@ -46,9 +46,13 @@ app.post("/api/items", requireAuth, async (req: any, res: any) => {
   } = req.body;
   const user_id = req.user?.id;
 
-  if (!item_name || !item_description || !image_url || !item_type || !found_location) {
+  if (!item_name || !item_description || !item_type || !found_location) {
     return res.status(400).json({ error: "Missing required item fields" });
   }
+
+  // The photo is optional: store an empty string (the column is NOT NULL) and let
+  // the frontend show its "No image for item" placeholder.
+  const imageUrl = typeof image_url === "string" ? image_url.trim() : "";
 
   try {
     const result = await pool.query(
@@ -57,7 +61,7 @@ app.post("/api/items", requireAuth, async (req: any, res: any) => {
         VALUES ($1, $2, $3, $4, $5, $6)
         RETURNING *
       `,
-      [item_name, item_description, image_url, item_type, found_location, user_id || null]
+      [item_name, item_description, imageUrl, item_type, found_location, user_id || null]
     );
 
     res.status(201).json(result.rows[0]);

@@ -246,7 +246,7 @@ function ItemCard({ item, onOpen }: { item: Item; onOpen: () => void }) {
       onClick={onOpen}
       className="group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-xs transition-[box-shadow,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
-      <ItemImage src={item.image_url} alt={item.item_name} type={item.item_type} />
+      <ItemImage src={item.image_url} alt={item.item_name} />
       <div className="flex flex-1 flex-col gap-2 p-4">
         <Badge variant="secondary" className="gap-1">
           <Icon aria-hidden />
@@ -271,7 +271,7 @@ function ItemDialog({ item, onClose }: { item: Item | null; onClose: () => void 
       <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg">
         {item && meta && Icon && (
           <>
-            <ItemImage src={item.image_url} alt={item.item_name} type={item.item_type} />
+            <ItemImage src={item.image_url} alt={item.item_name} />
             <div className="space-y-4 p-5 sm:p-6">
               <DialogHeader className="gap-2">
                 <Badge variant="secondary" className="gap-1">

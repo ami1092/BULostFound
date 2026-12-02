@@ -51,10 +51,10 @@ export function LoginPage() {
         <div className="mx-auto mt-8 flex max-w-md flex-col items-center text-center lg:mt-0">
           <Baxter variant="photo" className="max-w-xs shadow-2xl ring-4 ring-white/20 sm:max-w-sm lg:max-w-md" />
           <h2 className="mt-6 text-2xl font-bold tracking-tight text-balance sm:text-3xl lg:text-4xl">
-            Lost something on campus? Baxter&apos;s on the case.
+            Lost something on campus? Baxter&apos;s on the case
           </h2>
           <p className="mt-3 hidden text-white/85 sm:block">
-            Browse items turned in across Binghamton — from the Library to the Union to East Gym.
+            Browse items turned in across Campus
           </p>
         </div>
         <p className="hidden text-sm text-white/70 lg:block">Go Bearcats.</p>
@@ -92,7 +92,7 @@ export function LoginPage() {
           </div>
 
           <p className="mt-6 border-t border-border pt-6 text-sm text-muted-foreground">
-            Only Binghamton University accounts can sign in. Personal Gmail accounts will be turned away.
+            
           </p>
         </div>
       </section>
