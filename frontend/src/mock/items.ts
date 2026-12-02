@@ -1,7 +1,7 @@
 import type { Item } from "@/lib/items"
 
 // Sample rows shaped exactly like the backend `items` table. Shown only when the
-// API can't be reached. image_url is left empty so cards render the type icon.
+// API can't be reached. image_url is left empty so cards render the "Item not found" placeholder.
 export const MOCK_ITEMS: Item[] = [
   {
     id: 12,

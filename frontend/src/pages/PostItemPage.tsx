@@ -1,6 +1,6 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { ArrowLeft, CircleAlert, ImageIcon, LoaderCircle, MapPin, Plus, Send } from "lucide-react"
+import { ArrowLeft, CircleAlert, ImageUp, LoaderCircle, MapPin, Plus, Send, X } from "lucide-react"
 
 import { Baxter } from "@/components/Baxter"
 import { BrandMark } from "@/components/BrandMark"
@@ -27,7 +27,7 @@ type FormValues = {
   item_type: ItemType | ""
   item_description: string
   found_location: string
-  image_url: string
+  image_file: File | null
 }
 
 type FieldName = keyof FormValues
@@ -38,19 +38,26 @@ const EMPTY: FormValues = {
   item_type: "",
   item_description: "",
   found_location: "",
-  image_url: "",
+  image_file: null,
 }
 
-/** Order matters: the first invalid field in this list gets focus on submit. */
-const FIELD_ORDER: FieldName[] = ["item_name", "item_type", "item_description", "found_location", "image_url"]
+const MAX_IMAGE_MB = 10
 
-function isHttpUrl(value: string) {
-  try {
-    const url = new URL(value)
-    return url.protocol === "http:" || url.protocol === "https:"
-  } catch {
-    return false
-  }
+/** Order matters: the first invalid field in this list gets focus on submit. */
+const FIELD_ORDER: FieldName[] = ["item_name", "item_type", "item_description", "found_location", "image_file"]
+
+/** Local object URL for a picked file, revoked when the file changes or the component unmounts. */
+function useObjectUrl(file: File | null) {
+  const [entry, setEntry] = useState<{ file: File; url: string } | null>(null)
+  useEffect(() => {
+    if (!file) return
+    const url = URL.createObjectURL(file)
+    // Subscribing to an external resource (the object URL), so setting state here is intended.
+    // oxlint-disable-next-line react/set-state-in-effect
+    setEntry({ file, url })
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  return file && entry?.file === file ? entry.url : ""
 }
 
 function validate(v: FormValues): FieldErrors {
@@ -58,7 +65,6 @@ function validate(v: FormValues): FieldErrors {
   const name = v.item_name.trim()
   const description = v.item_description.trim()
   const location = v.found_location.trim()
-  const image = v.image_url.trim()
 
   if (!name) e.item_name = "Give the item a short name."
   else if (name.length > ITEM_LIMITS.item_name) e.item_name = `Keep it under ${ITEM_LIMITS.item_name} characters.`
@@ -73,9 +79,9 @@ function validate(v: FormValues): FieldErrors {
   else if (location.length > ITEM_LIMITS.found_location)
     e.found_location = `Keep it under ${ITEM_LIMITS.found_location} characters.`
 
-  if (!image) e.image_url = "Add a link to a photo of the item."
-  else if (!isHttpUrl(image)) e.image_url = "Enter a full link starting with http:// or https://."
-  else if (image.length > ITEM_LIMITS.image_url) e.image_url = "That link is too long."
+  // The photo is optional; without one the post shows the "Item not found" placeholder.
+  if (v.image_file && !v.image_file.type.startsWith("image/")) e.image_file = "Choose an image file (JPG, PNG, HEIC…)."
+  else if (v.image_file && v.image_file.size > MAX_IMAGE_MB * 1024 * 1024) e.image_file = `Keep the photo under ${MAX_IMAGE_MB} MB.`
 
   return e
 }
@@ -92,6 +98,7 @@ export function PostItemPage() {
   const [submitAttempted, setSubmitAttempted] = useState(false)
   const [submit, setSubmit] = useState<SubmitState>({ status: "idle" })
   const [posted, setPosted] = useState<Item | null>(null)
+  const imagePreview = useObjectUrl(values.image_file)
 
   const errors = validate(values)
   const visibleError = (field: FieldName) => (submitAttempted || touched[field] ? errors[field] : undefined)
@@ -125,7 +132,8 @@ export function PostItemPage() {
         item_type: values.item_type as ItemType,
         item_description: values.item_description.trim(),
         found_location: values.found_location.trim(),
-        image_url: values.image_url.trim(),
+        // The photo isn't uploaded anywhere yet; it only lives in the browser for the preview.
+        image_url: "",
         user_id: session.user.id,
       })
       setPosted(item)
@@ -252,26 +260,22 @@ export function PostItemPage() {
               </Field>
 
               <Field
-                label="Photo link"
-                field="image_url"
-                error={visibleError("image_url")}
-                hint="Paste a link to a photo of the item. The preview updates as you type."
+                label="Photo"
+                optional
+                field="image_file"
+                error={visibleError("image_file")}
+                hint={`Choose a photo of the item from your files (max ${MAX_IMAGE_MB} MB). Skip it and the post shows an “Item not found” placeholder.`}
               >
                 {(props) => (
-                  <div className="relative">
-                    <ImageIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-primary" aria-hidden />
-                    <Input
-                      {...props}
-                      type="url"
-                      inputMode="url"
-                      value={values.image_url}
-                      onChange={(e) => set("image_url", e.target.value)}
-                      onBlur={() => blur("image_url")}
-                      maxLength={ITEM_LIMITS.image_url}
-                      placeholder="https://"
-                      className="h-11 rounded-xl pr-3.5 pl-10"
-                    />
-                  </div>
+                  <PhotoPicker
+                    {...props}
+                    file={values.image_file}
+                    previewUrl={imagePreview}
+                    onChange={(file) => {
+                      set("image_file", file)
+                      blur("image_file")
+                    }}
+                  />
                 )}
               </Field>
 
@@ -296,7 +300,7 @@ export function PostItemPage() {
 
             <aside aria-label="Preview" className="lg:sticky lg:top-24 lg:self-start">
               <p className="mb-2 text-sm font-semibold text-bing-deep">Preview</p>
-              <PreviewCard values={values} />
+              <PreviewCard values={values} imageUrl={imagePreview} />
               <p className="mt-2 text-xs text-muted-foreground">This is how your post will look in the list.</p>
             </aside>
           </div>
@@ -311,11 +315,12 @@ type ControlProps = {
   "data-field": FieldName
   "aria-invalid": boolean | undefined
   "aria-describedby": string
-  required: true
+  required: boolean
 }
 
 function Field({
   label,
+  optional = false,
   field,
   error,
   hint,
@@ -323,6 +328,7 @@ function Field({
   children,
 }: {
   label: string
+  optional?: boolean
   field: FieldName
   error?: string
   hint: string
@@ -337,6 +343,7 @@ function Field({
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="text-sm font-semibold text-bing-deep">
           {label}
+          {optional && <span className="ml-1.5 font-normal text-muted-foreground">(optional)</span>}
         </label>
         {counter && <span className="text-xs text-muted-foreground tabular-nums">{counter}</span>}
       </div>
@@ -345,7 +352,7 @@ function Field({
         "data-field": field,
         "aria-invalid": error ? true : undefined,
         "aria-describedby": error ? `${errorId} ${hintId}` : hintId,
-        required: true,
+        required: !optional,
       })}
       {error && (
         <p id={errorId} className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-destructive">
@@ -418,15 +425,86 @@ function TypePicker({
   )
 }
 
-function PreviewCard({ values }: { values: FormValues }) {
+function PhotoPicker({
+  file,
+  previewUrl,
+  onChange,
+  ...controlProps
+}: ControlProps & {
+  file: File | null
+  previewUrl: string
+  onChange: (file: File | null) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const invalid = controlProps["aria-invalid"]
+
+  function handleChange(e: ChangeEvent<HTMLInputElement>) {
+    onChange(e.target.files?.[0] ?? null)
+  }
+
+  function clear() {
+    if (inputRef.current) inputRef.current.value = ""
+    onChange(null)
+    inputRef.current?.focus()
+  }
+
+  return (
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-xl border border-dashed transition-colors",
+        "has-[:focus-visible]:border-ring has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+        invalid ? "border-destructive ring-3 ring-destructive/20" : "border-input hover:border-primary/50 hover:bg-bing-tint/50",
+      )}
+    >
+      <input
+        {...controlProps}
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleChange}
+        className="absolute inset-0 z-10 cursor-pointer opacity-0"
+      />
+      {file && previewUrl ? (
+        <div className="flex items-center gap-3 p-3">
+          <img src={previewUrl} alt="" className="size-16 shrink-0 rounded-lg bg-muted object-cover" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
+            <p className="text-xs text-muted-foreground">
+              {(file.size / (1024 * 1024)).toFixed(1)} MB · Click to choose a different photo
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={clear}
+            aria-label="Remove photo"
+            className="relative z-20 shrink-0"
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-1.5 px-4 py-8 text-center">
+          <ImageUp className="size-8 text-primary" strokeWidth={1.5} aria-hidden />
+          <p className="text-sm font-medium text-foreground">
+            <span className="text-primary">Choose a photo</span> or drag it here
+          </p>
+          <p className="text-xs text-muted-foreground">JPG, PNG, HEIC or WebP</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PreviewCard({ values, imageUrl }: { values: FormValues; imageUrl: string }) {
   const type: ItemType = values.item_type || "other"
   const meta = ITEM_TYPE_META[type]
   const Icon = meta.icon
-  const image = values.image_url.trim()
   return (
     <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-      {/* key resets the image's error state whenever the link changes */}
-      <ItemImage key={image} src={isHttpUrl(image) ? image : ""} alt={values.item_name || "Item photo"} type={type} />
+      {/* key resets the image's error state whenever the photo changes */}
+      <ItemImage key={imageUrl} src={imageUrl} alt={values.item_name || "Item photo"} />
       <div className="flex flex-col gap-2 p-4">
         <Badge variant="secondary" className={cn("gap-1", !values.item_type && "opacity-60")}>
           <Icon aria-hidden />

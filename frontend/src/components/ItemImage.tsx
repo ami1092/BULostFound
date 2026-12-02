@@ -1,32 +1,29 @@
 import { useState } from "react"
 
-import { ITEM_TYPE_META, type ItemType } from "@/lib/items"
 import { cn } from "@/lib/utils"
 
-/** Item photo, or a branded type-icon panel when there is no usable image. */
+/** Item photo, or a solid Binghamton-green "Item not found" panel when there is no usable image. */
 export function ItemImage({
   src,
   alt,
-  type,
   className,
 }: {
   src: string
   alt: string
-  type: ItemType
   className?: string
 }) {
   const [failed, setFailed] = useState(false)
-  const meta = ITEM_TYPE_META[type] ?? ITEM_TYPE_META.other
-  const Icon = meta.icon
 
   if (!src || failed) {
     return (
       <div
-        className={cn("grid aspect-[3/2] place-items-center bg-bing-tint text-primary", className)}
+        className={cn("grid aspect-[3/2] w-full place-items-center bg-bing-green px-4 text-center", className)}
         role="img"
-        aria-label={`${meta.label} — no photo`}
+        aria-label="Item not found — no photo"
       >
-        <Icon className="size-12 opacity-80" strokeWidth={1.5} aria-hidden />
+        <span className="text-xl font-bold tracking-tight text-white sm:text-2xl" aria-hidden>
+          Item not found
+        </span>
       </div>
     )
   }
