@@ -5,12 +5,14 @@ import { CircleCheck, Pencil, Plus, Trash2 } from "lucide-react"
 import { PostTypeTabs } from "@/components/FilterChip"
 import { ItemImage } from "@/components/ItemImage"
 import { PageHero } from "@/components/PageHero"
-import { ActionError, EmptyState, LoadError, LoadingGrid, SampleNotice } from "@/components/PageStates"
+import { ActionError, EmptyState, LoadError, LoadingGrid, PreviewNotice, SampleNotice } from "@/components/PageStates"
 import { CategoryBadge } from "@/components/PostBadges"
 import { PostGrid } from "@/components/PostCard"
-import { DialogSection, PostDialog, TextForm } from "@/components/PostDialog"
+import { DIALOG_ACTIONS, DialogSection, PostDialog, TextForm } from "@/components/PostDialog"
+import { QuestionThread } from "@/components/QuestionThread"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { FEATURES } from "@/lib/features"
 import { useAction, useResource } from "@/lib/hooks"
 import {
   countByType,
@@ -29,16 +31,10 @@ import { cn, formatDate } from "@/lib/utils"
 function PostNotices({ item }: { item: Item }) {
   if (item.resolved_at) return <Badge variant="outline">Resolved</Badge>
   const matches = item.matches ?? []
-  return (
-    <>
-      {item.info_requests.some((r) => !r.response) && <Badge>Question from an admin</Badge>}
-      {matches.some((m) => m.status === "confirmed") ? (
-        <Badge>Match confirmed</Badge>
-      ) : (
-        matches.length > 0 && <Badge>Possible match</Badge>
-      )}
-    </>
-  )
+  // One badge at a time, so it fits on the card. A question comes first because it needs an answer.
+  if (item.info_requests.some((r) => !r.response)) return <Badge>Admin question</Badge>
+  if (matches.some((m) => m.status === "confirmed")) return <Badge>Match confirmed</Badge>
+  return matches.length > 0 && <Badge>Possible match</Badge>
 }
 
 export function MyPostsPage() {
@@ -50,7 +46,8 @@ export function MyPostsPage() {
   // The open post lives in the URL so the activity page can link straight to it
   const selected = items.find((i) => i.id === Number(params.get("post"))) ?? null
   const counts = countByType(items)
-  const activeTab = tab ?? selected?.post_type ?? (counts.lost === 0 && counts.found > 0 ? "found" : "lost")
+  const ownCounts = countByType(items.filter((i) => !i.sample))
+  const activeTab = tab ?? selected?.post_type ?? (ownCounts.lost === 0 && ownCounts.found > 0 ? "found" : "lost")
   const visible = items.filter((i) => i.post_type === activeTab)
   const close = () => setParams({}, { replace: true })
 
@@ -66,6 +63,11 @@ export function MyPostsPage() {
         ) : (
           <>
             <PostTypeTabs value={activeTab} counts={counts} onChange={setTab} />
+            {activeTab === "lost" && !FEATURES.lostPosts && data.source === "api" && (
+              <div className="mt-6">
+                <PreviewNotice>Lost items can&apos;t be posted yet. These are examples of how yours will look.</PreviewNotice>
+              </div>
+            )}
             {visible.length > 0 ? (
               <PostGrid
                 items={visible}
@@ -97,28 +99,23 @@ export function MyPostsPage() {
             {selected.info_requests.length > 0 && (
               <DialogSection title="Questions from admins">
                 {selected.info_requests.map((r) => (
-                  <div key={r.id} className="space-y-2 rounded-xl border border-border p-4">
-                    <p className="font-medium break-words">{r.message}</p>
-                    {r.response ? (
-                      <p className="break-words text-muted-foreground">You replied: {r.response}</p>
-                    ) : (
-                      !selected.resolved_at && (
-                        <TextForm
-                          label="Your reply"
-                          submitLabel="Send reply"
-                          maxLength={1000}
-                          onSubmit={async (text) => {
-                            await replyToInfoRequest(r.id, text)
-                            await reload()
-                          }}
-                        />
-                      )
-                    )}
-                  </div>
+                  <QuestionThread key={r.id} request={r} own>
+                    {!selected.resolved_at && !selected.sample && FEATURES.adminQuestions ? (
+                      <TextForm
+                        label="Your reply"
+                        submitLabel="Send reply"
+                        maxLength={1000}
+                        onSubmit={async (text) => {
+                          await replyToInfoRequest(r.id, text)
+                          await reload()
+                        }}
+                      />
+                    ) : undefined}
+                  </QuestionThread>
                 ))}
               </DialogSection>
             )}
-            <PostActions item={selected} sample={data?.source === "mock"} onChanged={reload} onDeleted={close} />
+            <PostActions item={selected} onChanged={reload} onDeleted={close} />
           </>
         )}
       </PostDialog>
@@ -167,12 +164,10 @@ function MatchCard({ match, ownType }: { match: StudentMatch; ownType: PostType 
 
 function PostActions({
   item,
-  sample,
   onChanged,
   onDeleted,
 }: {
   item: Item
-  sample: boolean
   onChanged: () => Promise<void>
   onDeleted: () => void
 }) {
@@ -209,9 +204,10 @@ function PostActions({
     )
   }
 
-  const canEdit = !sample && !item.locked && !item.resolved_at
+  const sample = !!item.sample
+  const canEdit = FEATURES.editPosts && !sample && !item.locked && !item.resolved_at
   return (
-    <div className="space-y-2 border-t border-border pt-4">
+    <div className={cn(DIALOG_ACTIONS, "space-y-2")}>
       <div className="flex flex-wrap gap-2">
         {canEdit ? (
           <Link to={`/posts/${item.id}/edit`} className={buttonVariants({ variant: "outline", size: "lg" })}>
@@ -225,16 +221,19 @@ function PostActions({
           </Button>
         )}
         {!item.resolved_at && (
-          <Button variant="outline" size="lg" disabled={sample} onClick={() => setConfirming("resolve")}>
+          <Button variant="outline" size="lg" disabled={sample || !FEATURES.postStatus} onClick={() => setConfirming("resolve")}>
             <CircleCheck aria-hidden />
             Mark resolved
           </Button>
         )}
-        <Button variant="destructive" size="lg" disabled={sample} onClick={() => setConfirming("delete")}>
+        <Button variant="destructive" size="lg" disabled={sample || !FEATURES.deletePosts} onClick={() => setConfirming("delete")}>
           <Trash2 aria-hidden />
           Delete
         </Button>
       </div>
+      {!sample && !(FEATURES.editPosts && FEATURES.postStatus && FEATURES.deletePosts) && (
+        <p className="text-muted-foreground">Some actions aren&apos;t available yet.</p>
+      )}
       {item.locked && !item.resolved_at && (
         <p className="text-muted-foreground">Editing is locked while this post has a match.</p>
       )}

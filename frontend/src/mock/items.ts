@@ -1,10 +1,21 @@
 import type { Item } from "@/lib/items"
 
-type SampleRow = Omit<Item, "updated_at" | "resolved_at" | "locked" | "info_requests">
+type SampleRow = Omit<Item, "updated_at" | "resolved_at" | "locked" | "info_requests"> & Partial<Item>
 
-// Sample rows shaped like the backend `items` table. Shown only when the
-// API can't be reached. image_url is left empty so cards render the "No image for item" placeholder.
+// Sample posts, shown when the API can't be reached and for features the backend doesn't have yet.
+// image_url is left empty so cards render the "No image for item" placeholder.
 const ROWS: SampleRow[] = [
+  {
+    id: 17,
+    item_name: "Blue water bottle",
+    item_description: "Insulated bottle with a mountain sticker near the cap.",
+    image_url: "",
+    item_type: "bottle",
+    found_location: "Events Center",
+    user_id: null,
+    post_type: "lost",
+    created_at: "2026-11-19T21:00:00Z",
+  },
   {
     id: 16,
     item_name: "Black bifold wallet",
@@ -15,6 +26,23 @@ const ROWS: SampleRow[] = [
     user_id: null,
     post_type: "lost",
     created_at: "2026-11-19T15:30:00Z",
+    status: "possible",
+    locked: true,
+    matches: [
+      {
+        id: 1,
+        status: "possible",
+        created_at: "2026-11-20T15:00:00Z",
+        contact_shared: false,
+        item_type: "wallet",
+        posted_at: "2026-11-14T16:00:00Z",
+        location: "University Union, Marketplace seating",
+        item_name: null,
+        item_description: null,
+        image_url: null,
+        email: null,
+      },
+    ],
   },
   {
     id: 15,
@@ -26,6 +54,16 @@ const ROWS: SampleRow[] = [
     user_id: null,
     post_type: "lost",
     created_at: "2026-11-18T18:10:00Z",
+    status: "waiting",
+    info_requests: [
+      {
+        id: 1,
+        message: "Is there anything written on the lanyard?",
+        created_at: "2026-11-19T14:00:00Z",
+        response: null,
+        responded_at: null,
+      },
+    ],
   },
   {
     id: 14,
@@ -37,6 +75,16 @@ const ROWS: SampleRow[] = [
     user_id: null,
     post_type: "lost",
     created_at: "2026-11-17T20:45:00Z",
+    status: "updated",
+    info_requests: [
+      {
+        id: 2,
+        message: "What are the initials on the back?",
+        created_at: "2026-11-18T14:00:00Z",
+        response: "J.R., near the bottom edge.",
+        responded_at: "2026-11-18T19:20:00Z",
+      },
+    ],
   },
   {
     id: 13,
@@ -48,6 +96,36 @@ const ROWS: SampleRow[] = [
     user_id: null,
     post_type: "lost",
     created_at: "2026-11-16T14:00:00Z",
+    status: "no_match",
+    no_match_at: "2026-11-16T18:00:00Z",
+  },
+  {
+    id: 18,
+    item_name: "Glasses in a brown case",
+    item_description: "Tortoiseshell prescription glasses. The case has a small tear on one corner.",
+    image_url: "",
+    item_type: "accessories",
+    found_location: "Science Library",
+    user_id: null,
+    post_type: "lost",
+    created_at: "2026-11-15T18:00:00Z",
+    status: "matched",
+    locked: true,
+    matches: [
+      {
+        id: 2,
+        status: "confirmed",
+        created_at: "2026-11-16T15:00:00Z",
+        contact_shared: true,
+        item_type: "accessories",
+        posted_at: "2026-11-10T16:00:00Z",
+        location: "Science Library, quiet floor",
+        item_name: "Prescription glasses",
+        item_description: "Tortoiseshell frames in a brown hard case.",
+        image_url: null,
+        email: "sample-student@binghamton.edu",
+      },
+    ],
   },
   {
     id: 12,
@@ -70,6 +148,7 @@ const ROWS: SampleRow[] = [
     user_id: null,
     post_type: "found",
     created_at: "2026-11-14T16:00:00Z",
+    status: "possible",
   },
   {
     id: 10,
@@ -114,6 +193,7 @@ const ROWS: SampleRow[] = [
     user_id: null,
     post_type: "found",
     created_at: "2026-11-10T16:00:00Z",
+    status: "matched",
   },
   {
     id: 6,
@@ -184,12 +264,13 @@ const ROWS: SampleRow[] = [
 ]
 
 export const MOCK_ITEMS: Item[] = ROWS.map((row) => ({
-  ...row,
   updated_at: null,
   resolved_at: null,
   locked: false,
   info_requests: [],
   matches: [],
   status: "new",
-  poster_email: null,
+  poster_email: "sample-student@binghamton.edu",
+  sample: true,
+  ...row,
 }))

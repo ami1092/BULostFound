@@ -9,7 +9,7 @@ alter table public.items
   add column created_at timestamptz not null default now(),
   add column updated_at timestamptz,        -- last time the poster edited it (null = never)
   add column reviewed_at timestamptz,       -- last time an admin acted on it (null = untouched)
-  add column reviewed_by uuid references public.users(id) on delete set null,
+  add column no_match_at timestamptz,       -- when an admin found nothing that matches it (null = still to match)
   add column resolved_at timestamptz,       -- set when the poster marks it resolved
   -- deleted posts are hidden, not erased, so the poster can still see the reason
   add column deleted_at timestamptz,

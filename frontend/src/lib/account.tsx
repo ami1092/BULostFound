@@ -9,7 +9,7 @@ export type Account = {
   role: "user" | "admin"
   created_at: string
   /** Status of the latest request for admin access, if there is one. */
-  admin_request: "pending" | "approved" | "denied" | null
+  admin_request?: "pending" | "approved" | "denied" | null
 }
 
 export const requestAdminAccess = () => api("/admin-requests", "POST")

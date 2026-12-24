@@ -8,7 +8,7 @@ import { isBinghamtonEmail } from "@/lib/supabase"
 import { AdminAccessPage } from "@/pages/admin/AdminAccessPage"
 import { AllPostsPage } from "@/pages/admin/AllPostsPage"
 import { MatchingPage } from "@/pages/admin/MatchingPage"
-import { NeedsActionPage } from "@/pages/admin/NeedsActionPage"
+import { HomePage } from "@/pages/admin/HomePage"
 import { AuthErrorPage } from "@/pages/AuthErrorPage"
 import { LoginPage } from "@/pages/LoginPage"
 import { ProfilePage } from "@/pages/ProfilePage"
@@ -60,7 +60,7 @@ export default function App() {
               <Route path="/activity" element={<ActivityPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/admin" element={<RequireAdminView />}>
-                <Route index element={<NeedsActionPage />} />
+                <Route index element={<HomePage />} />
                 <Route path="posts" element={<AllPostsPage />} />
                 <Route path="matching" element={<MatchingPage />} />
                 <Route path="access" element={<AdminAccessPage />} />

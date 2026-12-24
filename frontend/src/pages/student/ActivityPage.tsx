@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom"
 
 import { PageHero } from "@/components/PageHero"
-import { EmptyState, LoadError, LoadingGrid } from "@/components/PageStates"
+import { EmptyState, LoadError, LoadingGrid, PreviewNotice } from "@/components/PageStates"
 import { api } from "@/lib/api"
+import { FEATURES } from "@/lib/features"
 import { useResource } from "@/lib/hooks"
 import type { PostType } from "@/lib/items"
 import { formatDateTime } from "@/lib/utils"
+import { MOCK_ACTIVITY } from "@/mock/features"
 
 type ActivityKind =
   | "posted"
@@ -23,7 +25,7 @@ type ActivityKind =
   | "admin_approved"
   | "admin_denied"
 
-type ActivityEvent = {
+export type ActivityEvent = {
   kind: ActivityKind
   at: string
   /** null when there is no post to open, e.g. because it was deleted. */
@@ -34,7 +36,7 @@ type ActivityEvent = {
   detail: string | null
 }
 
-const fetchActivity = () => api<ActivityEvent[]>("/activity")
+const fetchActivity = async () => (FEATURES.activity ? api<ActivityEvent[]>("/activity") : MOCK_ACTIVITY)
 
 function describe({ kind, item_name, post_type }: ActivityEvent): string {
   const lost = post_type === "lost"
@@ -76,6 +78,7 @@ export function ActivityPage() {
     <>
       <PageHero title="Activity">Updates on your posts, matches and requests.</PageHero>
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
+        {!FEATURES.activity && <PreviewNotice>These are examples of the updates you&apos;ll see here.</PreviewNotice>}
         {error ? (
           <LoadError message={error} onRetry={reload} />
         ) : !data ? (

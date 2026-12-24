@@ -1,54 +1,47 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import { Check, GitCompareArrows, MessageCircleQuestion, Trash2 } from "lucide-react"
+import { GitCompareArrows, MessageCircleQuestion, Trash2 } from "lucide-react"
 
-import { ActionError } from "@/components/PageStates"
 import { StatusBadge } from "@/components/PostBadges"
-import { DialogSection, PostDialog, TextForm } from "@/components/PostDialog"
+import { DIALOG_ACTIONS, DialogSection, PostDialog, TextForm } from "@/components/PostDialog"
+import { QuestionThread } from "@/components/QuestionThread"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { markReviewed, requestInfo } from "@/lib/admin"
-import { useAction } from "@/lib/hooks"
-import { deleteItem, POST_STATUS_META, type Item } from "@/lib/items"
-import { formatDate } from "@/lib/utils"
+import { requestInfo } from "@/lib/admin"
+import { FEATURES } from "@/lib/features"
+import { cn } from "@/lib/utils"
+import { deleteItem, matchingPath, type Item } from "@/lib/items"
 
 type Props = {
   item: Item | null
-  /** Sample posts can be looked at but not changed. */
-  sample: boolean
   onClose: () => void
   onChanged: () => Promise<void>
+  /** Opened from the Matching page, where sample posts can be tried out. */
+  onMatching?: boolean
 }
 
 /** Post details with the admin actions. Opening it does not change the post's status. */
-export function AdminPostDialog({ item, sample, onClose, onChanged }: Props) {
+export function AdminPostDialog({ item, onClose, onChanged, onMatching }: Props) {
   return (
     <PostDialog item={item} onClose={onClose} badges={item?.status && <StatusBadge status={item.status} />}>
-      {item && <AdminActions item={item} sample={sample} onClose={onClose} onChanged={onChanged} />}
+      {item && <AdminActions item={item} onClose={onClose} onChanged={onChanged} onMatching={onMatching} />}
     </PostDialog>
   )
 }
 
-function AdminActions({ item, sample, onClose, onChanged }: Props & { item: Item }) {
+function AdminActions({ item, onClose, onChanged, onMatching = false }: Props & { item: Item }) {
   const [form, setForm] = useState<"info" | "delete" | null>(null)
-  const { busy, error, run } = useAction()
+  const sample = !!item.sample
+  const canTry = sample && onMatching
+  const canAsk = FEATURES.adminQuestions ? !sample && !!item.user_id : canTry
+  const canDelete = FEATURES.deletePosts ? !sample : canTry
+  const path = matchingPath(item)
 
   return (
     <>
       {item.info_requests.length > 0 && (
         <DialogSection title="Questions and replies">
           {item.info_requests.map((r) => (
-            <div key={r.id} className="space-y-1 rounded-xl border border-border p-4">
-              <p className="font-medium break-words">{r.message}</p>
-              {r.response ? (
-                <p className="break-words">{r.response}</p>
-              ) : (
-                <p className="text-muted-foreground">No reply yet</p>
-              )}
-              <p className="text-xs text-muted-foreground">
-                Asked {formatDate(r.created_at)}
-                {r.responded_at && `, answered ${formatDate(r.responded_at)}`}
-              </p>
-            </div>
+            <QuestionThread key={r.id} request={r} />
           ))}
         </DialogSection>
       )}
@@ -81,38 +74,35 @@ function AdminActions({ item, sample, onClose, onChanged }: Props & { item: Item
           }}
         />
       ) : (
-        <div className="space-y-3 border-t border-border pt-4">
-          <ActionError message={error} />
+        <div className={cn(DIALOG_ACTIONS, "space-y-3")}>
           <div className="flex flex-wrap gap-2">
-            {item.status && POST_STATUS_META[item.status].urgent && (
-              <Button
-                size="lg"
-                disabled={sample || busy}
-                onClick={async () => {
-                  if (await run(() => markReviewed(item.id))) await onChanged()
-                }}
-              >
-                <Check aria-hidden />
-                Mark reviewed
-              </Button>
-            )}
-            {item.post_type === "lost" && !item.resolved_at && (
-              <Link to={`/admin/matching?item=${item.id}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
-                <GitCompareArrows aria-hidden />
-                Find matches
-              </Link>
-            )}
+            {!onMatching &&
+              !item.resolved_at &&
+              (path ? (
+                <Link to={path} className={buttonVariants({ size: "lg" })}>
+                  <GitCompareArrows aria-hidden />
+                  Open in Matching
+                </Link>
+              ) : (
+                <Button size="lg" disabled>
+                  <GitCompareArrows aria-hidden />
+                  Open in Matching
+                </Button>
+              ))}
             {!item.resolved_at && (
-              <Button variant="outline" size="lg" disabled={sample || !item.user_id} onClick={() => setForm("info")}>
+              <Button variant="outline" size="lg" disabled={!canAsk} onClick={() => setForm("info")}>
                 <MessageCircleQuestion aria-hidden />
                 Request more info
               </Button>
             )}
-            <Button variant="destructive" size="lg" disabled={sample} onClick={() => setForm("delete")}>
+            <Button variant="destructive" size="lg" disabled={!canDelete} onClick={() => setForm("delete")}>
               <Trash2 aria-hidden />
               Delete
             </Button>
           </div>
+          {!sample && !(FEATURES.adminQuestions && FEATURES.deletePosts) && (
+            <p className="text-muted-foreground">Some actions aren&apos;t available yet.</p>
+          )}
         </div>
       )}
     </>

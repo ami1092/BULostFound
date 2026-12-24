@@ -17,11 +17,11 @@ export function ItemImage({
   if (!src || failed) {
     return (
       <div
-        className={cn("grid aspect-[3/2] w-full place-items-center bg-bing-green px-4 text-center", className)}
+        className={cn("@container grid aspect-[3/2] w-full place-items-center bg-bing-green px-2 text-center", className)}
         role="img"
         aria-label="No image for item"
       >
-        <span className="text-xl font-bold tracking-tight text-white sm:text-2xl" aria-hidden>
+        <span className="text-xs leading-tight font-semibold text-balance text-white @[9rem]:text-base @[15rem]:text-xl" aria-hidden>
           No image for item
         </span>
       </div>

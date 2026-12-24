@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom"
 import { PageHero } from "@/components/PageHero"
 import { EmptyState, LoadError, LoadingGrid, SampleNotice } from "@/components/PageStates"
 import { PostForm } from "@/components/PostForm"
+import { FEATURES } from "@/lib/features"
 import { useResource } from "@/lib/hooks"
 import { fetchMyItems, updateItem } from "@/lib/items"
 
@@ -24,6 +25,8 @@ export function EditPostPage() {
           <LoadingGrid />
         ) : data.source === "mock" ? (
           <SampleNotice onRetry={reload} />
+        ) : !FEATURES.editPosts || item?.sample ? (
+          <EmptyState title="Posts can't be edited yet" />
         ) : !item ? (
           <EmptyState title="Post not found" />
         ) : item.locked || item.resolved_at ? (

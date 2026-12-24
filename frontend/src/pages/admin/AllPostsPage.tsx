@@ -1,13 +1,15 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 
 import { AdminPostDialog } from "@/components/AdminPostDialog"
 import { FilterChip, PostTypeTabs } from "@/components/FilterChip"
 import { PageHero } from "@/components/PageHero"
-import { EmptyState, LoadError, LoadingGrid, SampleNotice } from "@/components/PageStates"
+import { EmptyState, LoadError, LoadingGrid, PreviewNotice, SampleNotice } from "@/components/PageStates"
 import { StatusBadge } from "@/components/PostBadges"
 import { PostGrid } from "@/components/PostCard"
 import { SearchInput } from "@/components/SearchInput"
 import { Button } from "@/components/ui/button"
+import { FEATURES } from "@/lib/features"
 import { useResource } from "@/lib/hooks"
 import {
   countByType,
@@ -22,11 +24,12 @@ import {
 } from "@/lib/items"
 
 const SELECT_CLASS =
-  "h-11 rounded-xl border border-input bg-white px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+  "h-11 rounded-xl border disabled:opacity-50 border-input bg-white px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
 
 export function AllPostsPage() {
   const { data, error, reload } = useResource(fetchAllItems)
-  const [postType, setPostType] = useState<PostType>("lost")
+  const [params] = useSearchParams()
+  const [postType, setPostType] = useState<PostType>(params.get("type") === "found" ? "found" : "lost")
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState<ItemType | "all">("all")
   const [status, setStatus] = useState<PostStatus | "all">("all")
@@ -52,7 +55,7 @@ export function AllPostsPage() {
 
   return (
     <>
-      <PageHero title="All posts">Every lost and found post on campus.</PageHero>
+      <PageHero title="Posts">Every lost and found post on campus.</PageHero>
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         {data?.source === "mock" && <SampleNotice onRetry={reload} />}
         {error ? (
@@ -75,6 +78,7 @@ export function AllPostsPage() {
                 aria-label="Status"
                 className={SELECT_CLASS}
                 value={status}
+                disabled={!FEATURES.postStatus}
                 onChange={(e) => setStatus(e.target.value as PostStatus | "all")}
               >
                 <option value="all">Any status</option>
@@ -98,7 +102,7 @@ export function AllPostsPage() {
               <FilterChip active={category === "all"} onClick={() => setCategory("all")}>
                 All
               </FilterChip>
-              {ITEM_TYPES.filter((t) => ofType.some((i) => i.item_type === t)).map((t) => {
+              {ITEM_TYPES.map((t) => {
                 const { label, icon: Icon } = ITEM_TYPE_META[t]
                 return (
                   <FilterChip key={t} active={category === t} onClick={() => setCategory(t)}>
@@ -111,6 +115,11 @@ export function AllPostsPage() {
             <p aria-live="polite" className="sr-only">
               {visible.length} posts shown
             </p>
+            {postType === "lost" && !FEATURES.lostPosts && data.source === "api" && (
+              <div className="mt-6">
+                <PreviewNotice>Students can&apos;t post lost items yet, so these are examples.</PreviewNotice>
+              </div>
+            )}
             {visible.length > 0 ? (
               <PostGrid
                 items={visible}
@@ -131,7 +140,6 @@ export function AllPostsPage() {
       </main>
       <AdminPostDialog
         item={items.find((i) => i.id === selectedId) ?? null}
-        sample={data?.source === "mock"}
         onClose={() => setSelectedId(null)}
         onChanged={reload}
       />

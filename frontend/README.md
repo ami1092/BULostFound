@@ -25,7 +25,7 @@ Start the backend too (`cd backend && npm run dev`). Vite proxies `/api` to `htt
 | `/post`, `/posts/:id/edit` | Post or edit a lost or found item |
 | `/activity` | Updates on your posts, matches and requests |
 | `/profile` | Account details, and requesting admin access |
-| `/admin` | Admins: new and updated posts, and access requests |
+| `/admin` | Admin home: how many things need action, and how to use the admin pages |
 | `/admin/posts` | Admins: every post, with search and filters |
 | `/admin/matching` | Admins: match a lost item with found items |
 | `/admin/access` | Admins: approve requests or add an admin by email |

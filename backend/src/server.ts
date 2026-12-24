@@ -120,15 +120,16 @@ const ITEM_COLUMNS = `
     FROM info_requests r WHERE r.item_id = i.id
   ), '[]') AS info_requests`;
 
-/** What admins see as the state of a post. "updated" comes early so replies are never hidden by another state. */
+/** What admins see as the state of a post: the first one that fits. reviewed_at is the last time an admin acted on it. */
 const POST_STATUS = `CASE
   WHEN i.resolved_at IS NOT NULL THEN 'resolved'
+  WHEN EXISTS (SELECT 1 FROM matches m WHERE i.id IN (m.lost_item_id, m.found_item_id) AND m.status = 'confirmed') THEN 'matched'
   WHEN i.updated_at > i.reviewed_at
     OR EXISTS (SELECT 1 FROM info_requests r WHERE r.item_id = i.id AND r.responded_at > i.reviewed_at) THEN 'updated'
-  WHEN EXISTS (SELECT 1 FROM matches m WHERE i.id IN (m.lost_item_id, m.found_item_id) AND m.status = 'confirmed') THEN 'matched'
+  WHEN ${LOCKED} THEN 'possible'
   WHEN EXISTS (SELECT 1 FROM info_requests r WHERE r.item_id = i.id AND r.responded_at IS NULL) THEN 'waiting'
-  WHEN i.reviewed_at IS NULL THEN 'new'
-  ELSE 'in_progress'
+  WHEN i.no_match_at IS NOT NULL THEN 'no_match'
+  ELSE 'new'
 END`;
 
 /**
@@ -155,6 +156,15 @@ const STUDENT_MATCHES = `COALESCE((
   WHERE i.id IN (m.lost_item_id, m.found_item_id) AND m.status <> 'rejected' AND o.deleted_at IS NULL
 ), '[]')`;
 
+/** Run after matches change: counts as an admin acting on these posts, and any left without a match become "No matches". */
+const matchesChanged = (client: any, itemIds: number[]) =>
+  client.query(
+    `UPDATE items i SET reviewed_at = now(), no_match_at = CASE WHEN NOT ${LOCKED} THEN now() END WHERE i.id = ANY($1::int[])`,
+    [itemIds]
+  );
+
+const bothPosts = (matches: any[]) => matches.flatMap((m) => [m.lost_item_id, m.found_item_id]);
+
 // ---------- Account ----------
 
 app.get("/api/me", requireAuth, route("Failed to fetch your account", async (req, res) => {
@@ -179,7 +189,7 @@ app.get("/api/users", requireAuth, requireAdmin, route("Failed to fetch users", 
 app.get("/api/items", requireAuth, route("Failed to fetch items", async (req, res) => {
   if (req.query.scope !== "mine" && (await isAdmin(req.user.id))) {
     const { rows } = await pool.query(
-      `SELECT ${ITEM_COLUMNS}, ${POST_STATUS} AS status, u.email AS poster_email
+      `SELECT ${ITEM_COLUMNS}, i.no_match_at, ${POST_STATUS} AS status, u.email AS poster_email
        FROM items i LEFT JOIN users u ON u.id = i.user_id
        WHERE i.deleted_at IS NULL
        ORDER BY i.id DESC`
@@ -231,7 +241,7 @@ app.patch("/api/items/:id", requireAuth, route("Failed to update item", async (r
     if (rows[0].resolved_at) throw new HttpError(409, "Resolved posts can't be edited");
     const { rowCount } = await client.query(
       `UPDATE items i
-       SET item_name = $1, item_description = $2, item_type = $3, found_location = $4, updated_at = now()
+       SET item_name = $1, item_description = $2, item_type = $3, found_location = $4, updated_at = now(), no_match_at = NULL
        WHERE i.id = $5 AND NOT ${LOCKED}`,
       [fields.item_name, fields.item_description, fields.item_type, fields.found_location, id]
     );
@@ -264,20 +274,30 @@ app.delete("/api/items/:id", requireAuth, route("Failed to delete item", async (
       [id, req.user.id, reason]
     );
     // Free the other post so it can be edited and matched again
-    await client.query(
+    const { rows: freed } = await client.query(
       `UPDATE matches SET status = 'rejected', decided_at = now()
-       WHERE $1 IN (lost_item_id, found_item_id) AND status <> 'rejected'`,
+       WHERE $1 IN (lost_item_id, found_item_id) AND status <> 'rejected'
+       RETURNING lost_item_id, found_item_id`,
       [id]
     );
+    await matchesChanged(client, bothPosts(freed));
   });
   res.json({ ok: true });
 }));
 
-app.post("/api/items/:id/review", requireAuth, requireAdmin, route("Failed to mark as reviewed", async (req, res) => {
+// "No matches": an admin checked and nothing fits. The page brings a lost post back when a later found item suits it.
+app.post("/api/items/:id/no-match", requireAuth, requireAdmin, route("Failed to update the post", async (req, res) => {
   const { rowCount } = await pool.query(
-    "UPDATE items SET reviewed_at = now(), reviewed_by = $2 WHERE id = $1 AND deleted_at IS NULL",
-    [idParam(req), req.user.id]
+    `UPDATE items i SET no_match_at = now(), reviewed_at = now()
+     WHERE i.id = $1 AND i.deleted_at IS NULL AND i.resolved_at IS NULL AND NOT ${LOCKED}`,
+    [idParam(req)]
   );
+  if (!rowCount) throw new HttpError(409, "This post has a match, is resolved or no longer exists");
+  res.json({ ok: true });
+}));
+
+app.delete("/api/items/:id/no-match", requireAuth, requireAdmin, route("Failed to update the post", async (req, res) => {
+  const { rowCount } = await pool.query("UPDATE items SET no_match_at = NULL WHERE id = $1 AND deleted_at IS NULL", [idParam(req)]);
   if (!rowCount) throw new HttpError(404, "Post not found");
   res.json({ ok: true });
 }));
@@ -289,9 +309,9 @@ app.post("/api/items/:id/info-requests", requireAuth, requireAdmin, route("Faile
   const message = textField(req.body, "message", "A question", 500);
   await transaction(async (client) => {
     const { rowCount } = await client.query(
-      `UPDATE items SET reviewed_at = now(), reviewed_by = $2
+      `UPDATE items SET reviewed_at = now()
        WHERE id = $1 AND deleted_at IS NULL AND resolved_at IS NULL AND user_id IS NOT NULL`,
-      [id, req.user.id]
+      [id]
     );
     if (!rowCount) throw new HttpError(409, "This post is resolved, deleted or has no owner to ask");
     await client.query("INSERT INTO info_requests (item_id, requested_by, message) VALUES ($1, $2, $3)", [id, req.user.id, message]);
@@ -302,10 +322,14 @@ app.post("/api/items/:id/info-requests", requireAuth, requireAdmin, route("Faile
 app.post("/api/info-requests/:id/reply", requireAuth, route("Failed to send your reply", async (req, res) => {
   const response = textField(req.body, "response", "A reply", 1000);
   const { rowCount } = await pool.query(
-    `UPDATE info_requests r SET response = $1, responded_at = now()
-     FROM items i
-     WHERE r.id = $2 AND r.responded_at IS NULL
-       AND i.id = r.item_id AND i.user_id = $3 AND i.deleted_at IS NULL AND i.resolved_at IS NULL`,
+    `WITH reply AS (
+       UPDATE info_requests r SET response = $1, responded_at = now()
+       FROM items i
+       WHERE r.id = $2 AND r.responded_at IS NULL
+         AND i.id = r.item_id AND i.user_id = $3 AND i.deleted_at IS NULL AND i.resolved_at IS NULL
+       RETURNING r.item_id
+     )
+     UPDATE items SET no_match_at = NULL FROM reply WHERE items.id = reply.item_id`,
     [response, idParam(req), req.user.id]
   );
   if (!rowCount) throw new HttpError(404, "This request was already answered or no longer exists");
@@ -361,59 +385,50 @@ app.post("/api/matches", requireAuth, requireAdmin, route("Failed to create matc
          WHERE matches.status = 'rejected'`,
       [lostId, uniqueFoundIds, req.user.id]
     );
-    await client.query(
-      "UPDATE items SET reviewed_at = now(), reviewed_by = $2 WHERE id = ANY($1::int[])",
-      [[lostId, ...uniqueFoundIds], req.user.id]
-    );
+    await matchesChanged(client, [lostId, ...uniqueFoundIds]);
   });
   res.status(201).json({ ok: true });
 }));
 
-// Show both people each other's email and full post while the match is still only possible
-app.post("/api/matches/:id/contact", requireAuth, requireAdmin, route("Failed to put them in contact", async (req, res) => {
-  const { rowCount } = await pool.query(
-    `UPDATE matches SET contact_shared_at = COALESCE(contact_shared_at, now())
-     WHERE id = $1 AND status <> 'rejected'`,
-    [idParam(req)]
-  );
-  if (!rowCount) throw new HttpError(404, "Match not found");
-  res.json({ ok: true });
-}));
+// contact: both people see each other's email and full post while the match is still only possible
+// confirm: also shares contact, and rules out the other possible matches for both posts
+// reject:  rules out a possible match, or undoes a confirmed one
+const SHARE_CONTACT = "contact_shared_at = COALESCE(contact_shared_at, now())";
+const MATCH_ACTIONS = {
+  contact: { set: SHARE_CONTACT, when: "status <> 'rejected'" },
+  confirm: { set: `status = 'confirmed', decided_at = now(), ${SHARE_CONTACT}`, when: "status = 'possible'" },
+  reject: { set: "status = 'rejected', decided_at = now()", when: "status <> 'rejected'" },
+};
 
-// Confirm a match. This shares contact details and rejects the other possible matches for both posts.
-app.post("/api/matches/:id/confirm", requireAuth, requireAdmin, route("Failed to confirm the match", async (req, res) => {
-  const id = idParam(req);
-  try {
-    await transaction(async (client) => {
-      const { rows } = await client.query(
-        `UPDATE matches SET status = 'confirmed', decided_at = now(), contact_shared_at = COALESCE(contact_shared_at, now())
-         WHERE id = $1 AND status = 'possible'
-         RETURNING lost_item_id, found_item_id`,
-        [id]
-      );
-      if (!rows[0]) throw new HttpError(409, "This match is no longer waiting for a decision");
-      await client.query(
-        `UPDATE matches SET status = 'rejected', decided_at = now()
-         WHERE status = 'possible' AND (lost_item_id = $1 OR found_item_id = $2)`,
-        [rows[0].lost_item_id, rows[0].found_item_id]
-      );
-    });
-  } catch (err: any) {
-    // 23505 = unique violation: another match for one of these posts was confirmed first
-    if (err?.code === "23505") throw new HttpError(409, "One of these posts already has a confirmed match");
-    throw err;
-  }
-  res.json({ ok: true });
-}));
-
-app.post("/api/matches/:id/reject", requireAuth, requireAdmin, route("Failed to reject the match", async (req, res) => {
-  const { rowCount } = await pool.query(
-    "UPDATE matches SET status = 'rejected', decided_at = now() WHERE id = $1 AND status <> 'rejected'",
-    [idParam(req)]
-  );
-  if (!rowCount) throw new HttpError(404, "Match not found");
-  res.json({ ok: true });
-}));
+for (const [action, { set, when }] of Object.entries(MATCH_ACTIONS)) {
+  app.post(`/api/matches/:id/${action}`, requireAuth, requireAdmin, route("Failed to update the match", async (req, res) => {
+    const id = idParam(req);
+    try {
+      await transaction(async (client) => {
+        const { rows: changed } = await client.query(
+          `UPDATE matches SET ${set} WHERE id = $1 AND ${when} RETURNING lost_item_id, found_item_id`,
+          [id]
+        );
+        if (!changed[0]) throw new HttpError(409, "This match was already decided");
+        if (action === "confirm") {
+          const { rows: ruledOut } = await client.query(
+            `UPDATE matches SET status = 'rejected', decided_at = now()
+             WHERE status = 'possible' AND (lost_item_id = $1 OR found_item_id = $2)
+             RETURNING lost_item_id, found_item_id`,
+            [changed[0].lost_item_id, changed[0].found_item_id]
+          );
+          changed.push(...ruledOut);
+        }
+        await matchesChanged(client, bothPosts(changed));
+      });
+    } catch (err: any) {
+      // 23505 = unique violation: another match for one of these posts was confirmed first
+      if (err?.code === "23505") throw new HttpError(409, "One of these posts already has a confirmed match");
+      throw err;
+    }
+    res.json({ ok: true });
+  }));
+}
 
 // ---------- Admin access ----------
 

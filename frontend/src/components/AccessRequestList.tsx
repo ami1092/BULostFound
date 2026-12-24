@@ -2,6 +2,7 @@ import { ActionError } from "@/components/PageStates"
 import { Button } from "@/components/ui/button"
 import { decideAccessRequest, type AccessRequest } from "@/lib/admin"
 import { useAction } from "@/lib/hooks"
+import { FEATURES } from "@/lib/features"
 import { formatDate } from "@/lib/utils"
 
 /** Pending requests for admin access, with approve and deny buttons. */
@@ -13,6 +14,7 @@ export function AccessRequestList({
   onChanged: () => Promise<void>
 }) {
   const { busy, error, run } = useAction()
+  const disabled = busy || !FEATURES.accessRequests
 
   async function decide(id: number, action: "approve" | "deny") {
     await run(() => decideAccessRequest(id, action))
@@ -30,10 +32,10 @@ export function AccessRequestList({
               <p className="text-sm text-muted-foreground">Requested {formatDate(r.created_at)}</p>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" size="lg" disabled={busy} onClick={() => decide(r.id, "deny")}>
+              <Button variant="outline" size="lg" disabled={disabled} onClick={() => decide(r.id, "deny")}>
                 Deny
               </Button>
-              <Button size="lg" disabled={busy} onClick={() => decide(r.id, "approve")}>
+              <Button size="lg" disabled={disabled} onClick={() => decide(r.id, "approve")}>
                 Make admin
               </Button>
             </div>

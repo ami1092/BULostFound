@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { requestAdminAccess, useAccount } from "@/lib/account"
 import { useAuth } from "@/lib/auth"
+import { FEATURES } from "@/lib/features"
 import { useAction, useResource } from "@/lib/hooks"
 import { countByType, fetchMyItems } from "@/lib/items"
 import { formatDate } from "@/lib/utils"
@@ -15,7 +16,7 @@ export function ProfilePage() {
   const { account, isAdmin, reload } = useAccount()
   const { data } = useResource(fetchMyItems)
   const { busy, error, run } = useAction()
-  const counts = data?.source === "api" ? countByType(data.items) : null
+  const counts = data?.source === "api" ? countByType(data.items.filter((i) => !i.sample)) : null
 
   return (
     <>
@@ -47,7 +48,7 @@ export function ProfilePage() {
                 <ActionError message={error} />
                 <Button
                   className="h-11 px-5"
-                  disabled={busy}
+                  disabled={busy || !FEATURES.accessRequests}
                   onClick={async () => {
                     await run(requestAdminAccess)
                     await reload()
@@ -55,6 +56,11 @@ export function ProfilePage() {
                 >
                   Request admin access
                 </Button>
+                {!FEATURES.accessRequests && (
+                  <p className="text-sm text-muted-foreground">
+                    Requests aren&apos;t available yet. For now, an existing admin can add you by email.
+                  </p>
+                )}
               </>
             )}
           </section>

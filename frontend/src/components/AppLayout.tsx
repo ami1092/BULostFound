@@ -14,8 +14,8 @@ const STUDENT_LINKS = [
 ]
 
 const ADMIN_LINKS = [
-  { to: "/admin", label: "Needs action" },
-  { to: "/admin/posts", label: "All posts" },
+  { to: "/admin", label: "Home" },
+  { to: "/admin/posts", label: "Posts" },
   { to: "/admin/matching", label: "Matching" },
   { to: "/admin/access", label: "Admin access" },
 ]
@@ -67,7 +67,7 @@ export function AppLayout() {
             <BrandMark />
           </Link>
 
-          <nav aria-label="Main" className="order-last -mx-1 flex w-full gap-1 overflow-x-auto p-1 lg:order-none lg:w-auto">
+          <nav aria-label="Main" className="order-last -mx-1 flex w-full gap-1 overflow-x-auto p-1 [scrollbar-width:none] lg:order-none lg:w-auto">
             {links.map(({ to, label }) => (
               <NavLink
                 key={to}

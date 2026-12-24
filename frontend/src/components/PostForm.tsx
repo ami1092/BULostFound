@@ -81,11 +81,13 @@ export function PostForm({
   postType,
   initial,
   submitLabel,
+  disabled = false,
   onSubmit,
 }: {
   postType: PostType
   initial?: ItemFields & { image_url: string }
   submitLabel: string
+  disabled?: boolean
   onSubmit: (fields: ItemFields) => Promise<unknown>
 }) {
   const formRef = useRef<HTMLFormElement>(null)
@@ -120,7 +122,7 @@ export function PostForm({
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (submitting) return
+    if (submitting || disabled) return
     setSubmitAttempted(true)
 
     const firstInvalid = FIELD_ORDER.find((f) => errors[f])
@@ -253,7 +255,7 @@ export function PostForm({
           <Link to="/" className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4")}>
             Cancel
           </Link>
-          <Button type="submit" disabled={submitting} className="h-11 gap-2 px-5 text-base">
+          <Button type="submit" disabled={submitting || disabled} className="h-11 gap-2 px-5 text-base">
             {submitting ? <LoaderCircle className="animate-spin" aria-hidden /> : <Send aria-hidden />}
             {submitting ? "Saving…" : submitLabel}
           </Button>

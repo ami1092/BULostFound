@@ -4,9 +4,10 @@ import { Plus } from "lucide-react"
 
 import { FilterChip } from "@/components/FilterChip"
 import { PageHero } from "@/components/PageHero"
-import { EmptyState } from "@/components/PageStates"
+import { EmptyState, PreviewNotice } from "@/components/PageStates"
 import { PostForm } from "@/components/PostForm"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { FEATURES } from "@/lib/features"
 import { createItem, type CreatedItem, type PostType } from "@/lib/items"
 import { cn } from "@/lib/utils"
 
@@ -27,7 +28,7 @@ export function PostItemPage() {
             <EmptyState title="Item posted">
               <p>
                 <span className="font-medium text-foreground">{posted.item_name}</span> is now listed as item #{posted.id}.
-                Any matches or questions will show up in your activity.
+                {FEATURES.activity && " Any matches or questions will show up in your activity."}
               </p>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
                 <Link to={`/?post=${posted.id}`} className={cn(buttonVariants(), "h-11 px-5 text-base")}>
@@ -55,9 +56,13 @@ export function PostItemPage() {
                 </FilterChip>
               </div>
             </div>
+            {postType === "lost" && !FEATURES.lostPosts && (
+              <PreviewNotice>Lost items can&apos;t be posted yet. You can look at the form, but not send it.</PreviewNotice>
+            )}
             {postType && (
               <PostForm
                 postType={postType}
+                disabled={postType === "lost" && !FEATURES.lostPosts}
                 submitLabel={postType === "lost" ? "Post lost item" : "Post found item"}
                 onSubmit={async (fields) => {
                   // Photos aren't uploaded anywhere yet; the form only previews them.

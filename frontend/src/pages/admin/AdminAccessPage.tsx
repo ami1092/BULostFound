@@ -2,10 +2,11 @@ import { useState } from "react"
 
 import { AccessRequestList } from "@/components/AccessRequestList"
 import { PageHero } from "@/components/PageHero"
-import { ActionError, LoadError } from "@/components/PageStates"
+import { ActionError, LoadError, PreviewNotice } from "@/components/PageStates"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { authorizeAdmin, fetchAccessRequests } from "@/lib/admin"
+import { FEATURES } from "@/lib/features"
 import { useAction, useResource } from "@/lib/hooks"
 
 export function AdminAccessPage() {
@@ -20,6 +21,9 @@ export function AdminAccessPage() {
       <main className="mx-auto max-w-3xl space-y-10 px-4 py-6 sm:px-6 sm:py-8">
         <section className="space-y-4">
           <h2 className="text-lg font-semibold text-bing-deep">Pending requests</h2>
+          {!FEATURES.accessRequests && (
+            <PreviewNotice>Students can&apos;t send requests yet, so this one is an example. Adding by email works.</PreviewNotice>
+          )}
           {error ? (
             <LoadError message={error} onRetry={reload} />
           ) : !data ? (

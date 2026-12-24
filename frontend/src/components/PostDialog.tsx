@@ -25,12 +25,14 @@ export function PostDialog({
 }) {
   return (
     <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90dvh] gap-0 overflow-y-auto p-0 sm:max-w-lg">
+      {/* No visible scrollbar. The inner box can still scroll, for long posts and small screens */}
+      <DialogContent className="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-xl [&>[data-slot=dialog-close]]:bg-white/90">
         {item && (
-          <>
-            <ItemImage src={item.image_url} alt={item.item_name} />
+          <div className="no-scrollbar max-h-[90dvh] min-w-0 overflow-y-auto overscroll-contain">
+            {/* Shaped like a photo, but never so tall that it pushes everything else off a small screen */}
+            <ItemImage src={item.image_url} alt={item.item_name} className="max-h-[40dvh]" />
             {/* key resets half-typed text when a different post is opened */}
-            <div key={item.id} className="min-w-0 space-y-5 p-5 sm:p-6">
+            <div key={item.id} className="min-w-0 space-y-4 p-5">
               <DialogHeader>
                 <div className="flex flex-wrap gap-1.5">
                   <CategoryBadge type={item.item_type} />
@@ -41,20 +43,22 @@ export function PostDialog({
                   {item.item_description}
                 </DialogDescription>
               </DialogHeader>
-              <dl className="grid gap-3 rounded-xl bg-bing-tint p-4 text-sm">
+              <dl className="grid gap-x-4 gap-y-3 rounded-xl sm:grid-cols-2 bg-bing-tint p-4 text-sm">
                 <Detail label={locationLabel(item.post_type)}>{item.found_location}</Detail>
-                <Detail label="Posted">
-                  {formatDate(item.created_at)}
-                  {item.updated_at && ` (edited ${formatDate(item.updated_at)})`}
-                </Detail>
+                {item.created_at && (
+                  <Detail label="Posted">
+                    {formatDate(item.created_at)}
+                    {item.updated_at && ` (edited ${formatDate(item.updated_at)})`}
+                  </Detail>
+                )}
                 {item.poster_email !== undefined && (
                   <Detail label="Posted by">{item.poster_email ?? "Unknown account"}</Detail>
                 )}
-                <Detail label="Reference">Item #{item.id}</Detail>
+                <Detail label="Reference">{item.sample ? "Example item" : `Item #${item.id}`}</Detail>
               </dl>
               {children}
             </div>
-          </>
+          </div>
         )}
       </DialogContent>
     </Dialog>
@@ -63,12 +67,15 @@ export function PostDialog({
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="font-semibold text-bing-deep">{label}</dt>
       <dd className="break-words text-foreground">{children}</dd>
     </div>
   )
 }
+
+/** Keeps the buttons in view at the bottom of the popup while the rest scrolls. */
+export const DIALOG_ACTIONS = "sticky bottom-0 -mx-5 -mb-5 border-t border-border bg-white px-5 py-4"
 
 export function DialogSection({ title, children }: { title: string; children: ReactNode }) {
   return (

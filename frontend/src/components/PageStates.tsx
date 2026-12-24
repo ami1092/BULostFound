@@ -21,7 +21,7 @@ export function LoadingGrid() {
       <p role="status" className="sr-only">
         Loading…
       </p>
-      <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-hidden>
+      <ul className="mt-6 grid gap-6 sm:grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))]" aria-hidden>
         {Array.from({ length: 4 }, (_, i) => (
           <li key={i} className="overflow-hidden rounded-2xl border border-border">
             <Skeleton className="aspect-[3/2] w-full rounded-none" />
@@ -69,6 +69,17 @@ export function SampleNotice({ onRetry }: { onRetry: () => void }) {
         The backend couldn&apos;t be reached or had a problem, so these are example items and can&apos;t be changed.
         <RetryButton onClick={onRetry} />
       </AlertDescription>
+    </Alert>
+  )
+}
+
+/** For features that are waiting on the backend. */
+export function PreviewNotice({ children }: { children: ReactNode }) {
+  return (
+    <Alert className="mb-6 border-primary/25 bg-bing-tint text-bing-deep">
+      <Info aria-hidden />
+      <AlertTitle>Not available yet</AlertTitle>
+      <AlertDescription className="text-bing-deep/85">{children}</AlertDescription>
     </Alert>
   )
 }
