@@ -1,8 +1,132 @@
 import type { Item } from "@/lib/items"
 
-// Sample rows shaped exactly like the backend `items` table. Shown only when the
-// API can't be reached. image_url is left empty so cards render the "No image for item" placeholder.
-export const MOCK_ITEMS: Item[] = [
+type SampleRow = Omit<Item, "updated_at" | "resolved_at" | "locked" | "info_requests"> & Partial<Item>
+
+// Sample posts, shown when the API can't be reached and for features the backend doesn't have yet.
+// image_url is left empty so cards render the "No image for item" placeholder.
+const ROWS: SampleRow[] = [
+  {
+    id: 17,
+    item_name: "Blue water bottle",
+    item_description: "Insulated bottle with a mountain sticker near the cap.",
+    image_url: "",
+    item_type: "bottle",
+    found_location: "Events Center",
+    user_id: null,
+    post_type: "lost",
+    created_at: "2026-11-19T21:00:00Z",
+  },
+  {
+    id: 16,
+    item_name: "Black bifold wallet",
+    item_description: "Leather wallet with my student ID and a bus pass inside.",
+    image_url: "",
+    item_type: "wallet",
+    found_location: "University Union, near the Marketplace",
+    user_id: null,
+    post_type: "lost",
+    created_at: "2026-11-19T15:30:00Z",
+    status: "possible",
+    locked: true,
+    matches: [
+      {
+        id: 1,
+        status: "possible",
+        created_at: "2026-11-20T15:00:00Z",
+        contact_shared: false,
+        item_type: "wallet",
+        posted_at: "2026-11-14T16:00:00Z",
+        location: "University Union, Marketplace seating",
+        item_name: null,
+        item_description: null,
+        image_url: null,
+        email: null,
+      },
+    ],
+  },
+  {
+    id: 15,
+    item_name: "Keys on a green lanyard",
+    item_description: "Three keys, one with a blue rubber cap, on a Binghamton lanyard.",
+    image_url: "",
+    item_type: "keys",
+    found_location: "Bartle Library, somewhere on the 2nd floor",
+    user_id: null,
+    post_type: "lost",
+    created_at: "2026-11-18T18:10:00Z",
+    status: "waiting",
+    info_requests: [
+      {
+        id: 1,
+        message: "Is there anything written on the lanyard?",
+        created_at: "2026-11-19T14:00:00Z",
+        response: null,
+        responded_at: null,
+      },
+    ],
+  },
+  {
+    id: 14,
+    item_name: "Graphing calculator",
+    item_description: "TI-84 with my initials in silver marker on the back.",
+    image_url: "",
+    item_type: "electronics",
+    found_location: "Fine Arts Building",
+    user_id: null,
+    post_type: "lost",
+    created_at: "2026-11-17T20:45:00Z",
+    status: "updated",
+    info_requests: [
+      {
+        id: 2,
+        message: "What are the initials on the back?",
+        created_at: "2026-11-18T14:00:00Z",
+        response: "J.R., near the bottom edge.",
+        responded_at: "2026-11-18T19:20:00Z",
+      },
+    ],
+  },
+  {
+    id: 13,
+    item_name: "Grey winter gloves",
+    item_description: "Wool gloves with touchscreen fingertips.",
+    image_url: "",
+    item_type: "clothing",
+    found_location: "Lecture Hall or the walk to Lot M",
+    user_id: null,
+    post_type: "lost",
+    created_at: "2026-11-16T14:00:00Z",
+    status: "no_match",
+    no_match_at: "2026-11-16T18:00:00Z",
+  },
+  {
+    id: 18,
+    item_name: "Glasses in a brown case",
+    item_description: "Tortoiseshell prescription glasses. The case has a small tear on one corner.",
+    image_url: "",
+    item_type: "accessories",
+    found_location: "Science Library",
+    user_id: null,
+    post_type: "lost",
+    created_at: "2026-11-15T18:00:00Z",
+    status: "matched",
+    locked: true,
+    matches: [
+      {
+        id: 2,
+        status: "confirmed",
+        created_at: "2026-11-16T15:00:00Z",
+        contact_shared: true,
+        item_type: "accessories",
+        posted_at: "2026-11-10T16:00:00Z",
+        location: "Science Library, quiet floor",
+        item_name: "Prescription glasses",
+        item_description: "Tortoiseshell frames in a brown hard case.",
+        image_url: null,
+        email: "sample-student@binghamton.edu",
+      },
+    ],
+  },
   {
     id: 12,
     item_name: "Silver key ring with BU lanyard",
@@ -11,6 +135,8 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "keys",
     found_location: "Glenn G. Bartle Library, 2nd floor study tables",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-15T16:00:00Z",
   },
   {
     id: 11,
@@ -20,6 +146,9 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "wallet",
     found_location: "University Union, Marketplace seating",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-14T16:00:00Z",
+    status: "possible",
   },
   {
     id: 10,
@@ -29,6 +158,8 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "phone",
     found_location: "Lecture Hall, room 1",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-13T16:00:00Z",
   },
   {
     id: 9,
@@ -38,6 +169,8 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "electronics",
     found_location: "East Gym, bleachers",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-12T16:00:00Z",
   },
   {
     id: 8,
@@ -47,6 +180,8 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "clothing",
     found_location: "Hinman Dining Hall",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-11T16:00:00Z",
   },
   {
     id: 7,
@@ -56,6 +191,9 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "accessories",
     found_location: "Science Library, quiet floor",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-10T16:00:00Z",
+    status: "matched",
   },
   {
     id: 6,
@@ -65,6 +203,8 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "documents",
     found_location: "Engineering and Science Building, lobby",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-09T16:00:00Z",
   },
   {
     id: 5,
@@ -74,6 +214,8 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "bottle",
     found_location: "Events Center, section B",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-08T16:00:00Z",
   },
   {
     id: 4,
@@ -83,6 +225,8 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "electronics",
     found_location: "Fine Arts Building, room 218",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-07T16:00:00Z",
   },
   {
     id: 3,
@@ -92,6 +236,8 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "other",
     found_location: "Appalachian Collegiate Center entrance",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-06T16:00:00Z",
   },
   {
     id: 2,
@@ -101,6 +247,8 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "keys",
     found_location: "Lot M bus shelter",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-05T16:00:00Z",
   },
   {
     id: 1,
@@ -110,5 +258,19 @@ export const MOCK_ITEMS: Item[] = [
     item_type: "clothing",
     found_location: "University Union, Tillman Lobby",
     user_id: null,
+    post_type: "found",
+    created_at: "2026-11-04T16:00:00Z",
   },
 ]
+
+export const MOCK_ITEMS: Item[] = ROWS.map((row) => ({
+  updated_at: null,
+  resolved_at: null,
+  locked: false,
+  info_requests: [],
+  matches: [],
+  status: "new",
+  poster_email: "sample-student@binghamton.edu",
+  sample: true,
+  ...row,
+}))
