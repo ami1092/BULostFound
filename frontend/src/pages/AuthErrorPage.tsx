@@ -24,7 +24,7 @@ const COPY: Record<AuthErrorReason, { icon: LucideIcon; title: string; body: str
   expired: {
     icon: Clock,
     title: "Your session has expired",
-    body: "For your security you've been signed out. Sign in again to keep browsing found items.",
+    body: "For your security you've been signed out. Sign in again to get back to your posts.",
     cta: "Sign in again",
   },
 }

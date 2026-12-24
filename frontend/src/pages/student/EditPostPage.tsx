@@ -1,0 +1,47 @@
+import { useNavigate, useParams } from "react-router-dom"
+
+import { PageHero } from "@/components/PageHero"
+import { EmptyState, LoadError, LoadingGrid, SampleNotice } from "@/components/PageStates"
+import { PostForm } from "@/components/PostForm"
+import { useResource } from "@/lib/hooks"
+import { fetchMyItems, updateItem } from "@/lib/items"
+
+export function EditPostPage() {
+  const id = Number(useParams().id)
+  const navigate = useNavigate()
+  const { data, error, reload } = useResource(fetchMyItems)
+  const item = data?.items.find((i) => i.id === id)
+
+  return (
+    <>
+      <PageHero title="Edit post">
+        {item && `This is a ${item.post_type} item. To change that, delete this post and make a new one.`}
+      </PageHero>
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        {error ? (
+          <LoadError message={error} onRetry={reload} />
+        ) : !data ? (
+          <LoadingGrid />
+        ) : data.source === "mock" ? (
+          <SampleNotice onRetry={reload} />
+        ) : !item ? (
+          <EmptyState title="Post not found" />
+        ) : item.locked || item.resolved_at ? (
+          <EmptyState title="This post can't be edited">
+            {item.resolved_at ? "It has been marked as resolved." : "Posts are locked while they have a match."}
+          </EmptyState>
+        ) : (
+          <PostForm
+            postType={item.post_type}
+            initial={item}
+            submitLabel="Save changes"
+            onSubmit={async (fields) => {
+              await updateItem(item.id, fields)
+              navigate(`/?post=${item.id}`)
+            }}
+          />
+        )}
+      </main>
+    </>
+  )
+}

@@ -54,7 +54,7 @@ export function LoginPage() {
             Lost something on campus? Baxter&apos;s on the case
           </h2>
           <p className="mt-3 hidden text-white/85 sm:block">
-            Browse items turned in across Campus
+            Post what you lost or found and we&apos;ll help match them up
           </p>
         </div>
         <p className="hidden text-sm text-white/70 lg:block">Go Bearcats.</p>
@@ -65,8 +65,8 @@ export function LoginPage() {
         <div className="w-full max-w-sm">
           <h1 className="text-3xl font-bold tracking-tight text-bing-deep">Sign in</h1>
           <p className="mt-2 text-muted-foreground">
-            Use your <strong className="font-semibold text-foreground">@binghamton.edu</strong> Google account to see
-            what&apos;s been found.
+            Use your <strong className="font-semibold text-foreground">@binghamton.edu</strong> Google account to post
+            and track your items.
           </p>
 
           <ShimmerButton
