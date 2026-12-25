@@ -35,3 +35,50 @@ front-end branch
 - Created frontend folder in home directory
 - Created base templates for html files: home.html, items.html, and post.html
 - Basic functionality includes navbar and headings on each page
+
+24-12-2026
+front-end branch (works with the current database)
+
+Student and Admin Separation
+- Split the site into student pages and admin pages, based on the user's role.
+- Students only see their own posts. The server enforces this, not just the pages.
+- Added "View as student" so admins can switch to the student pages and back.
+
+Student Pages
+- Added My posts, with lost and found posts listed separately.
+- Updated Post an item with a choice between lost and found (posting lost items needs the full backend).
+- Added Activity, a history of updates on your posts, matches and requests (example data for now).
+- Added Profile, with account details and a button to request admin access (request button needs the full backend).
+
+Admin Pages
+- Added Home, with the number of things that need action, a guide to the site and what each status means.
+- Added Posts, showing every lost and found post with search, filters and sorting.
+- Added Matching, to compare a lost item with found items, add possible matches, put people in contact, and confirm or rule out a match. Uses example items for now.
+- Split the lost items in Matching into To match, No matches and Matched tabs.
+- Added a post popup for asking the student a question or deleting a post with a required reason. Both only work on the example items in Matching for now.
+- Added "Open in Matching" to the popup in Posts.
+- Added Admin access, where adding an admin by email already works. Approving requests needs the full backend.
+
+Design
+- Redesigned the cards so they are the same height in each list, with room for photos.
+- Added a popup with the full details of a post.
+- Made the new pages work on phones.
+
+Server and Notes
+- Updated server.ts with GET /api/me, POST /api/admins, and clearer input checks and error messages.
+- Added frontend/src/lib/features.ts, which turns each feature on once the backend supports it.
+- Added frontend/BACKEND_TODO.md, listing the tables and routes each feature needs.
+
+24-12-2026
+front-end-with-full-backend branch (needs the database migration)
+- Has the same pages as front-end, with every feature turned on.
+- Added a migration for lost posts, matches, questions to students and admin requests. It has NOT been run yet. Agree as a group before running npx supabase db push.
+- Added routes for editing, deleting and resolving posts, matching, questions and replies, admin requests and activity.
+- Added post statuses: New, Updated, Waiting on student, Possible match, No matches, Matched and Resolved.
+- Students only see limited details of a possible match until an admin puts them in contact or confirms it.
+- Locked editing while a post has a possible or confirmed match.
+- Tested on a temporary database, but not yet with real Google sign-in or our Supabase project.
+
+Still to do
+- Photo uploads. The form previews a photo but does not save it.
+- Decide as a group whether to run the migration.
