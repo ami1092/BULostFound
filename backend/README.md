@@ -36,20 +36,19 @@ Fill in the `R2_*` values in `.env`:
 - `R2_PUBLIC_URL`: the bucket's public address (Settings → Custom Domains, or the r2.dev URL
   while developing), with no trailing slash.
 
-The bucket also needs a CORS policy (Settings → CORS policy) that allows the frontend to upload:
+The bucket also needs a CORS policy, or browsers will block uploads. It allows the port set as
+`PORT` in `frontend/.env` (the Vite dev server runs on that port too):
 
-```json
-[
-  {
-    "AllowedOrigins": ["http://localhost:5173"],
-    "AllowedMethods": ["PUT", "GET"],
-    "AllowedHeaders": ["Content-Type"],
-    "MaxAgeSeconds": 3600
-  }
-]
+```bash
+npm run r2:cors -- --dry-run   # show the policy
+npm run r2:cors                # apply it to the bucket
 ```
 
-Add the deployed site's address to `AllowedOrigins` when it goes live.
+Run it again whenever `PORT` changes. Put deployed site addresses in `R2_CORS_ORIGINS`
+(comma-separated). Changing bucket settings needs an R2 token with "Admin Read & Write": if the
+server's token is "Object Read & Write" only, add an admin token's keys as
+`R2_ADMIN_ACCESS_KEY_ID` / `R2_ADMIN_SECRET_ACCESS_KEY` (only this script uses them), or paste the
+dry-run policy into the bucket's Settings → CORS policy in the Cloudflare dashboard.
 
 ## Supabase CLI
 

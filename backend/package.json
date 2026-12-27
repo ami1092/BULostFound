@@ -8,6 +8,7 @@
     "start": "node dist/server.js",
     "build": "tsc",
     "ping": "tsx src/pingDB.ts",
+    "r2:cors": "tsx src/scripts/setR2Cors.ts",
     "dev": "npm install && nodemon --watch src --ext ts --exec tsx src/server.ts"
   },
   "repository": {

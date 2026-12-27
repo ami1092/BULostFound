@@ -23,6 +23,20 @@ const UPLOAD_LINK_SECONDS = 5 * 60;
 /** A photo URL that can't be used, with a message that is safe to show the user. */
 export class ImageError extends Error {}
 
+/** An S3 client for R2's API, signed with one R2 API token's keys. */
+export function makeR2Client(accountId: string, accessKeyId: string, secretAccessKey: string): S3Client {
+  return new S3Client({
+    region: "auto",
+    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+    credentials: { accessKeyId, secretAccessKey },
+    // Links look like <account>.r2.cloudflarestorage.com/<bucket>/<key>, which works for any bucket name
+    forcePathStyle: true,
+    // Newer SDK versions otherwise put checksum headers in upload links, which a browser upload can't match
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
+  });
+}
+
 type R2 = { client: S3Client; bucket: string; publicUrl: string };
 let r2: R2 | undefined;
 
@@ -36,16 +50,7 @@ function getR2(): R2 {
   if (missing.length) throw new Error(`Photo storage is not set up: add ${missing.join(", ")} to backend/.env`);
 
   r2 = {
-    client: new S3Client({
-      region: "auto",
-      endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-      credentials: { accessKeyId: R2_ACCESS_KEY_ID!, secretAccessKey: R2_SECRET_ACCESS_KEY! },
-      // Links look like <account>.r2.cloudflarestorage.com/<bucket>/<key>, which works for any bucket name
-      forcePathStyle: true,
-      // Newer SDK versions otherwise put checksum headers in upload links, which a browser upload can't match
-      requestChecksumCalculation: "WHEN_REQUIRED",
-      responseChecksumValidation: "WHEN_REQUIRED",
-    }),
+    client: makeR2Client(R2_ACCOUNT_ID!, R2_ACCESS_KEY_ID!, R2_SECRET_ACCESS_KEY!),
     bucket: R2_BUCKET!,
     publicUrl: R2_PUBLIC_URL!.replace(/\/+$/, ""),
   };
