@@ -9,7 +9,16 @@ import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useAction } from "@/lib/hooks"
-import { ITEM_LIMITS, ITEM_TYPE_META, ITEM_TYPES, type ItemFields, type ItemType, type PostType } from "@/lib/items"
+import {
+  IMAGE_TYPES,
+  ITEM_LIMITS,
+  ITEM_TYPE_META,
+  ITEM_TYPES,
+  MAX_IMAGE_MB,
+  type ItemFields,
+  type ItemType,
+  type PostType,
+} from "@/lib/items"
 import { cn } from "@/lib/utils"
 
 type FormValues = {
@@ -30,8 +39,6 @@ const EMPTY: FormValues = {
   found_location: "",
   image_file: null,
 }
-
-const MAX_IMAGE_MB = 10
 
 /** Order matters: the first invalid field in this list gets focus on submit. */
 const FIELD_ORDER: FieldName[] = ["item_name", "item_type", "item_description", "found_location", "image_file"]
@@ -70,7 +77,7 @@ function validate(v: FormValues, postType: PostType): FieldErrors {
     e.found_location = `Keep it under ${ITEM_LIMITS.found_location} characters.`
 
   // The photo is optional; without one the post shows the "No image for item" placeholder.
-  if (v.image_file && !v.image_file.type.startsWith("image/")) e.image_file = "Choose an image file (JPG, PNG, HEIC…)."
+  if (v.image_file && !IMAGE_TYPES.includes(v.image_file.type)) e.image_file = "Choose a JPG, PNG or WebP image."
   else if (v.image_file && v.image_file.size > MAX_IMAGE_MB * 1024 * 1024) e.image_file = `Keep the photo under ${MAX_IMAGE_MB} MB.`
 
   return e
@@ -88,7 +95,8 @@ export function PostForm({
   initial?: ItemFields & { image_url: string }
   submitLabel: string
   disabled?: boolean
-  onSubmit: (fields: ItemFields) => Promise<unknown>
+  /** `imageFile` is the newly chosen photo, or null when none was picked (an edit then keeps the current one). */
+  onSubmit: (fields: ItemFields, imageFile: File | null) => Promise<unknown>
 }) {
   const formRef = useRef<HTMLFormElement>(null)
   const lost = postType === "lost"
@@ -136,7 +144,7 @@ export function PostForm({
         item_type: values.item_type as ItemType,
         item_description: values.item_description.trim(),
         found_location: values.found_location.trim(),
-      }),
+      }, values.image_file),
     )
   }
 
@@ -215,27 +223,29 @@ export function PostForm({
           )}
         </Field>
 
-        {!initial && (
-          <Field
-            label="Photo"
-            optional
-            field="image_file"
-            error={visibleError("image_file")}
-            hint={`Choose a photo of the item from your files (max ${MAX_IMAGE_MB} MB). Photos are only a preview for now and aren't saved with the post.`}
-          >
-            {(props) => (
-              <PhotoPicker
-                {...props}
-                file={values.image_file}
-                previewUrl={imagePreview}
-                onChange={(file) => {
-                  set("image_file", file)
-                  blur("image_file")
-                }}
-              />
-            )}
-          </Field>
-        )}
+        <Field
+          label="Photo"
+          optional
+          field="image_file"
+          error={visibleError("image_file")}
+          hint={
+            initial?.image_url
+              ? `Choose a new photo to replace the current one (max ${MAX_IMAGE_MB} MB), or leave it to keep it.`
+              : `Choose a photo of the item from your files (max ${MAX_IMAGE_MB} MB).`
+          }
+        >
+          {(props) => (
+            <PhotoPicker
+              {...props}
+              file={values.image_file}
+              previewUrl={imagePreview}
+              onChange={(file) => {
+                set("image_file", file)
+                blur("image_file")
+              }}
+            />
+          )}
+        </Field>
 
         <p className="flex items-start gap-2 rounded-xl bg-bing-tint p-4 text-sm text-bing-deep">
           <Mail className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -421,7 +431,7 @@ function PhotoPicker({
         {...controlProps}
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={IMAGE_TYPES.join(",")}
         onChange={handleChange}
         className="absolute inset-0 z-10 cursor-pointer opacity-0"
       />
@@ -451,7 +461,7 @@ function PhotoPicker({
           <p className="text-sm font-medium text-foreground">
             <span className="text-primary">Choose a photo</span> or drag it here
           </p>
-          <p className="text-xs text-muted-foreground">JPG, PNG, HEIC or WebP</p>
+          <p className="text-xs text-muted-foreground">JPG, PNG or WebP</p>
         </div>
       )}
     </div>

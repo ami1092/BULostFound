@@ -184,7 +184,32 @@ export type CreatedItem = Pick<Item, "id" | "item_name">
 
 export const createItem = (item: ItemFields & { post_type: PostType; image_url: string }) =>
   api<CreatedItem>("/items", "POST", item)
-export const updateItem = (id: number, fields: ItemFields) => api(`/items/${id}`, "PATCH", fields)
+/** Leave image_url out to keep the post's current photo; "" removes it. */
+export const updateItem = (id: number, fields: ItemFields & { image_url?: string }) =>
+  api(`/items/${id}`, "PATCH", fields)
+
+/** Photo types the backend accepts, and the most it takes. */
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
+export const MAX_IMAGE_MB = 10
+
+/**
+ * Uploads an item photo straight to the photo bucket and returns its URL, to send as image_url.
+ * The backend hands out a short-lived upload link, so the bucket's keys never reach the browser.
+ */
+export async function uploadItemImage(file: File): Promise<string> {
+  const { uploadUrl, imageUrl } = await api<{ uploadUrl: string; imageUrl: string }>("/uploads/image", "POST", {
+    contentType: file.type,
+    size: file.size,
+  })
+  let res: Response
+  try {
+    res = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file })
+  } catch {
+    throw new Error("Couldn't upload the photo. Check your connection and try again.")
+  }
+  if (!res.ok) throw new Error("The photo didn't upload. Try again, or post without it.")
+  return imageUrl
+}
 export const resolveItem = (id: number) => api(`/items/${id}/resolve`, "POST")
 /** Admins must give a reason; it is shown to the poster. */
 export const deleteItem = async (id: number, reason?: string) =>

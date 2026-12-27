@@ -5,7 +5,7 @@ import { EmptyState, LoadError, LoadingGrid, SampleNotice } from "@/components/P
 import { PostForm } from "@/components/PostForm"
 import { FEATURES } from "@/lib/features"
 import { useResource } from "@/lib/hooks"
-import { fetchMyItems, updateItem } from "@/lib/items"
+import { fetchMyItems, updateItem, uploadItemImage } from "@/lib/items"
 
 export function EditPostPage() {
   const id = Number(useParams().id)
@@ -38,8 +38,10 @@ export function EditPostPage() {
             postType={item.post_type}
             initial={item}
             submitLabel="Save changes"
-            onSubmit={async (fields) => {
-              await updateItem(item.id, fields)
+            onSubmit={async (fields, imageFile) => {
+              // Only a newly chosen photo is uploaded; otherwise the post keeps its current one
+              const image_url = imageFile ? await uploadItemImage(imageFile) : undefined
+              await updateItem(item.id, { ...fields, image_url })
               navigate(`/?post=${item.id}`)
             }}
           />

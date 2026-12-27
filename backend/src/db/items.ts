@@ -49,24 +49,34 @@ export async function createItem(
   return rows[0];
 }
 
-/** Locks your own post (FOR UPDATE) for the rest of the transaction. Returns { resolved_at }, or undefined if not found. */
+/** Locks your own post (FOR UPDATE) for the rest of the transaction. Returns { resolved_at, image_url }, or undefined if not found. */
 export async function lockOwnItem(id: number, userId: string, db: Queryable = pool) {
   const { rows } = await db.query(
-    "SELECT resolved_at FROM items WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL FOR UPDATE",
+    "SELECT resolved_at, image_url FROM items WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL FOR UPDATE",
     [id, userId]
   );
   return rows[0];
 }
 
-/** Saves the edited fields unless the post is locked by a match. Returns the number of rows changed. */
-export async function updateUnlockedItem(id: number, fields: ItemFields, db: Queryable = pool) {
+/**
+ * Saves the edited fields unless the post is locked by a match. Returns the number of rows changed.
+ * `imageUrl` replaces the photo ("" removes it); leave it out to keep the current one.
+ */
+export async function updateUnlockedItem(id: number, fields: ItemFields, imageUrl?: string, db: Queryable = pool) {
   const { rowCount } = await db.query(
     `UPDATE items i
-       SET item_name = $1, item_description = $2, item_type = $3, found_location = $4, updated_at = now(), no_match_at = NULL
+       SET item_name = $1, item_description = $2, item_type = $3, found_location = $4,
+           image_url = COALESCE($6, i.image_url), updated_at = now(), no_match_at = NULL
        WHERE i.id = $5 AND NOT ${LOCKED}`,
-    [fields.item_name, fields.item_description, fields.item_type, fields.found_location, id]
+    [fields.item_name, fields.item_description, fields.item_type, fields.found_location, id, imageUrl ?? null]
   );
   return rowCount;
+}
+
+/** Whether any post, deleted ones included, still shows this photo. */
+export async function imageInUse(imageUrl: string, db: Queryable = pool): Promise<boolean> {
+  const { rows } = await db.query("SELECT 1 FROM items WHERE image_url = $1 LIMIT 1", [imageUrl]);
+  return rows.length > 0;
 }
 
 /** Returns the number of rows changed. */

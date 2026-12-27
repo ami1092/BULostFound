@@ -7,6 +7,7 @@ import "dotenv/config";
 import { requireAuth, requireAdmin } from './middleware/auth'
 import * as db from "./db";
 import { transaction } from "./db";
+import { checkUploadedImage, createImageUpload, deleteImage, IMAGE_TYPES, ImageError, MAX_IMAGE_BYTES } from "./storage";
 
 const express = require("express");
 
@@ -77,6 +78,29 @@ function itemFields(body: any): db.ItemFields {
   };
 }
 
+/**
+ * Reads an optional photo URL from the request body and checks that it is a finished upload
+ * of the user's own (see src/storage.ts). Returns "" for no photo, or undefined if the field was left out.
+ */
+async function imageField(body: any, userId: string): Promise<string | undefined> {
+  if (body?.image_url === undefined) return undefined;
+  if (typeof body.image_url !== "string") throw new HttpError(400, "Invalid photo");
+  const imageUrl = body.image_url.trim();
+  if (!imageUrl) return "";
+  try {
+    await checkUploadedImage(imageUrl, userId);
+  } catch (err) {
+    if (err instanceof ImageError) throw new HttpError(400, err.message);
+    throw err;
+  }
+  return imageUrl;
+}
+
+/** Removes a photo from the bucket once no post uses it any more. */
+async function deleteUnusedImage(imageUrl: string | undefined) {
+  if (imageUrl && !(await db.imageInUse(imageUrl))) await deleteImage(imageUrl);
+}
+
 const bothPosts = (matches: any[]) => matches.flatMap((m) => [m.lost_item_id, m.found_item_id]);
 
 // ---------- Account ----------
@@ -110,24 +134,58 @@ app.post("/api/items", requireAuth, route("Failed to create item", async (req, r
 
   // The photo is optional: store an empty string (the column is NOT NULL) and let
   // the frontend show its "No image for item" placeholder.
-  const imageUrl = typeof req.body.image_url === "string" ? req.body.image_url.trim() : "";
+  const imageUrl = (await imageField(req.body, req.user.id)) ?? "";
 
-  const created = await db.createItem(fields, imageUrl, req.user.id, post_type);
+  let created;
+  try {
+    created = await db.createItem(fields, imageUrl, req.user.id, post_type);
+  } catch (err) {
+    // The post wasn't saved, so don't leave its photo in the bucket
+    await deleteUnusedImage(imageUrl);
+    throw err;
+  }
   res.status(201).json(created);
 }));
 
+// ---------- Photos ----------
+
+// A short-lived link to upload one item photo straight to the R2 bucket (see src/storage.ts).
+// Send { contentType, size }; get back { uploadUrl, imageUrl }. PUT the file to uploadUrl with the
+// same Content-Type, then send imageUrl as image_url when creating or editing the post.
+app.post("/api/uploads/image", requireAuth, route("Failed to prepare the photo upload", async (req, res) => {
+  const { contentType, size } = req.body ?? {};
+  if (typeof contentType !== "string" || !IMAGE_TYPES[contentType]) {
+    throw new HttpError(400, "Choose a JPG, PNG or WebP image.");
+  }
+  if (typeof size !== "number" || !(size > 0)) throw new HttpError(400, "Invalid photo size");
+  if (size > MAX_IMAGE_BYTES) throw new HttpError(400, "Keep the photo under 10 MB.");
+  res.json(await createImageUpload(req.user.id, contentType));
+}));
+
 // Edit your own post. Whether it is lost or found can't be changed.
+// Send image_url to replace the photo ("" removes it); leave it out to keep the current one.
 app.patch("/api/items/:id", requireAuth, route("Failed to update item", async (req, res) => {
   const id = idParam(req);
   const fields = itemFields(req.body);
-  await transaction(async (client) => {
-    // Lock the post first, so a match being added at the same moment is seen by the check below
-    const item = await db.lockOwnItem(id, req.user.id, client);
-    if (!item) throw new HttpError(404, "Post not found");
-    if (item.resolved_at) throw new HttpError(409, "Resolved posts can't be edited");
-    const rowCount = await db.updateUnlockedItem(id, fields, client);
-    if (!rowCount) throw new HttpError(409, "This post can't be edited while it has a match");
-  });
+  const imageUrl = await imageField(req.body, req.user.id);
+  let oldImageUrl = "";
+  try {
+    await transaction(async (client) => {
+      // Lock the post first, so a match being added at the same moment is seen by the check below
+      const item = await db.lockOwnItem(id, req.user.id, client);
+      if (!item) throw new HttpError(404, "Post not found");
+      if (item.resolved_at) throw new HttpError(409, "Resolved posts can't be edited");
+      const rowCount = await db.updateUnlockedItem(id, fields, imageUrl, client);
+      if (!rowCount) throw new HttpError(409, "This post can't be edited while it has a match");
+      oldImageUrl = item.image_url;
+    });
+  } catch (err) {
+    // The new photo wasn't saved on the post, so don't leave it in the bucket
+    await deleteUnusedImage(imageUrl);
+    throw err;
+  }
+  // The post's old photo is left over once a new one (or none) has been saved
+  if (imageUrl !== undefined && oldImageUrl !== imageUrl) await deleteUnusedImage(oldImageUrl);
   res.json({ ok: true });
 }));
 

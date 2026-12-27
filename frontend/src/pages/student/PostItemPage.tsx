@@ -8,7 +8,7 @@ import { EmptyState, PreviewNotice } from "@/components/PageStates"
 import { PostForm } from "@/components/PostForm"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { FEATURES } from "@/lib/features"
-import { createItem, type CreatedItem, type PostType } from "@/lib/items"
+import { createItem, uploadItemImage, type CreatedItem, type PostType } from "@/lib/items"
 import { cn } from "@/lib/utils"
 
 export function PostItemPage() {
@@ -64,9 +64,10 @@ export function PostItemPage() {
                 postType={postType}
                 disabled={postType === "lost" && !FEATURES.lostPosts}
                 submitLabel={postType === "lost" ? "Post lost item" : "Post found item"}
-                onSubmit={async (fields) => {
-                  // Photos aren't uploaded anywhere yet; the form only previews them.
-                  setPosted(await createItem({ ...fields, post_type: postType, image_url: "" }))
+                onSubmit={async (fields, imageFile) => {
+                  // The photo goes to the photo bucket first; the post then saves its URL
+                  const image_url = imageFile ? await uploadItemImage(imageFile) : ""
+                  setPosted(await createItem({ ...fields, post_type: postType, image_url }))
                   window.scrollTo({ top: 0 })
                 }}
               />
