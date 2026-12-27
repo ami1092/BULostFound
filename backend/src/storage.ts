@@ -4,7 +4,7 @@
 //
 // Settings (backend/.env): R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL.
 
-import { DeleteObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "crypto";
 
@@ -20,8 +20,21 @@ export const IMAGE_TYPES: Record<string, string> = {
 /** How long an upload link works, in seconds. */
 const UPLOAD_LINK_SECONDS = 5 * 60;
 
+/** Once the bucket holds this much, no more photos are accepted (R2's free tier is 10 GB). */
+export const MAX_BUCKET_BYTES = 9 * 1024 ** 3;
+
+/** How long a measurement of the bucket is reused before it is measured again. */
+const USAGE_CACHE_MS = 60 * 1000;
+
 /** A photo URL that can't be used, with a message that is safe to show the user. */
 export class ImageError extends Error {}
+
+/** The bucket is full (see MAX_BUCKET_BYTES), with a message that is safe to show the user. */
+export class StorageFullError extends Error {
+  constructor() {
+    super("Photo storage is full, so new photos can't be added right now. Remove the photo to post without one.");
+  }
+}
 
 /** An S3 client for R2's API, signed with one R2 API token's keys. */
 export function makeR2Client(accountId: string, accessKeyId: string, secretAccessKey: string): S3Client {
@@ -57,11 +70,46 @@ function getR2(): R2 {
   return r2;
 }
 
+let usage: { bytes: number; measuredAt: number } | undefined;
+let measuring: Promise<number> | undefined;
+
+/** Adds up the size of every file in the bucket, 1000 files per request. */
+async function measureBucket(): Promise<number> {
+  const { client, bucket } = getR2();
+  let bytes = 0;
+  let next: string | undefined;
+  do {
+    const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: next }));
+    for (const file of page.Contents ?? []) bytes += file.Size ?? 0;
+    next = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (next);
+  return bytes;
+}
+
+/**
+ * How much the bucket holds. A measurement is reused for a minute, and uploads handed out since
+ * then are added to it, so busy moments don't list the whole bucket on every photo.
+ */
+export async function bucketUsage() {
+  if (!usage || Date.now() - usage.measuredAt > USAGE_CACHE_MS) {
+    // Requests arriving together share one measurement
+    measuring ??= measureBucket().finally(() => (measuring = undefined));
+    const measuredAt = Date.now();
+    usage = { bytes: await measuring, measuredAt };
+  }
+  return { usedBytes: usage.bytes, limitBytes: MAX_BUCKET_BYTES, full: usage.bytes >= MAX_BUCKET_BYTES };
+}
+
 /**
  * A link the signed-in user can PUT one photo to, and the public URL it will have.
  * Photos are stored as items/<user id>/<random id>.<ext>, so each person can only attach their own.
+ * Throws StorageFullError once the bucket holds MAX_BUCKET_BYTES or more.
  */
-export async function createImageUpload(userId: string, contentType: string) {
+export async function createImageUpload(userId: string, contentType: string, size: number) {
+  if ((await bucketUsage()).full) throw new StorageFullError();
+  // Count this photo until the next measurement sees it
+  if (usage) usage.bytes += size;
+
   const { client, bucket, publicUrl } = getR2();
   const key = `items/${userId}/${randomUUID()}.${IMAGE_TYPES[contentType]}`;
   const uploadUrl = await getSignedUrl(
@@ -115,6 +163,7 @@ export async function deleteImage(imageUrl: string): Promise<void> {
     const { client, bucket, publicUrl } = getR2();
     if (!imageUrl.startsWith(`${publicUrl}/items/`)) return;
     await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: imageUrl.slice(publicUrl.length + 1) }));
+    usage = undefined; // measure again next time, now there is room
   } catch (err) {
     console.error("Failed to delete photo:", err);
   }

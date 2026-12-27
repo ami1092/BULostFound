@@ -27,6 +27,12 @@ then sends the photo's URL as `image_url` when creating (`POST /api/items`) or e
 (`PATCH /api/items/:id`) a post. The backend only accepts photos the same user uploaded,
 and checks each one's type (JPG, PNG, WebP) and size (10 MB) before saving it. See `src/storage.ts`.
 
+Once the bucket holds 9 GB or more (`MAX_BUCKET_BYTES`), `POST /api/uploads/image` refuses new
+photos with 507 and a message the form shows; posts without a photo still work.
+`GET /api/uploads/capacity` returns `{ usedBytes, limitBytes, full }`. The bucket is measured by
+listing its files (about one request per 1000 photos) at most once a minute; photos uploaded in
+between are added to the last measurement.
+
 Fill in the `R2_*` values in `.env`:
 
 - `R2_ACCOUNT_ID`: R2 overview page in the Cloudflare dashboard, "Account ID".

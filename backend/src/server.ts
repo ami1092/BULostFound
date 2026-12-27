@@ -7,7 +7,16 @@ import "dotenv/config";
 import { requireAuth, requireAdmin } from './middleware/auth'
 import * as db from "./db";
 import { transaction } from "./db";
-import { checkUploadedImage, createImageUpload, deleteImage, IMAGE_TYPES, ImageError, MAX_IMAGE_BYTES } from "./storage";
+import {
+  bucketUsage,
+  checkUploadedImage,
+  createImageUpload,
+  deleteImage,
+  IMAGE_TYPES,
+  ImageError,
+  MAX_IMAGE_BYTES,
+  StorageFullError,
+} from "./storage";
 
 const express = require("express");
 
@@ -159,7 +168,18 @@ app.post("/api/uploads/image", requireAuth, route("Failed to prepare the photo u
   }
   if (typeof size !== "number" || !(size > 0)) throw new HttpError(400, "Invalid photo size");
   if (size > MAX_IMAGE_BYTES) throw new HttpError(400, "Keep the photo under 10 MB.");
-  res.json(await createImageUpload(req.user.id, contentType));
+  try {
+    res.json(await createImageUpload(req.user.id, contentType, size));
+  } catch (err) {
+    // 507 Insufficient Storage: the bucket holds 9 GB or more (see MAX_BUCKET_BYTES in src/storage.ts)
+    if (err instanceof StorageFullError) throw new HttpError(507, err.message);
+    throw err;
+  }
+}));
+
+// How full the photo bucket is: { usedBytes, limitBytes, full }. When full, new photos are refused.
+app.get("/api/uploads/capacity", requireAuth, route("Failed to check photo storage", async (req, res) => {
+  res.json(await bucketUsage());
 }));
 
 // Edit your own post. Whether it is lost or found can't be changed.
