@@ -32,6 +32,7 @@ photos with 507 and a message the form shows; posts without a photo still work.
 `GET /api/uploads/capacity` returns `{ usedBytes, limitBytes, full }`. The bucket is measured by
 listing its files (about one request per 1000 photos) at most once a minute; photos uploaded in
 between are added to the last measurement.
+To check it from the terminal, without the server running or signing in: `npm run r2:usage`.
 
 Fill in the `R2_*` values in `.env`:
 
